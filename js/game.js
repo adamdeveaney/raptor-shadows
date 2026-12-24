@@ -101,7 +101,8 @@ export class RaptorGame {
     this.diff = DIFFICULTIES[profile.difficulty] || DIFFICULTIES.veteran;
 
     this.state = 'playing';
-    this.scrollY = 0;
+    // Offset starting scroll position per wave so each wave begins over a distinct landmark!
+    this.scrollY = ((waveNum - 1) * 424) % 848;
     this.scrollSpeed = sectorId === 'outer' ? 44 : 38;
     this.waveTime = 0;
     this.bossSpawned = false;
@@ -1234,31 +1235,28 @@ export class RaptorGame {
     ctx.fillRect(0, 0, LOGICAL_WIDTH * S, LOGICAL_HEIGHT * S);
   }
 
-  _renderTerrain(ctx, theme, seed) {
+  _renderTerrain(ctx, theme) {
     const S = this.sprites.scale || 2;
     const W = LOGICAL_WIDTH * S;
     const H = LOGICAL_HEIGHT * S;
-    const { ground } = this.backdrops.get(theme, seed);
+    const { ground } = this.backdrops.get(theme);
     const mapH = ground.height;
     // Scroll downwards smoothly with zero-seam modulo wrapping
     const scrollPx = Math.floor((this.scrollY * S) % mapH);
-    const yDraw = scrollPx;
-
-    // Draw top wrapped slice + bottom slice to fill 540x960 cleanly
-    const srcStart = (mapH - yDraw) % mapH;
+    const srcStart = (mapH - scrollPx) % mapH;
     const firstChunk = Math.min(H, mapH - srcStart);
-    ctx.drawImage(ground, 0, srcStart, W, firstChunk, 0, 0, W, firstChunk);
+    ctx.drawImage(ground, 0, srcStart, ground.width, firstChunk, 0, 0, W, firstChunk);
     if (firstChunk < H) {
       const rem = H - firstChunk;
-      ctx.drawImage(ground, 0, 0, W, rem, 0, firstChunk, W, rem);
+      ctx.drawImage(ground, 0, 0, ground.width, rem, 0, firstChunk, W, rem);
     }
   }
 
-  _renderParallaxClouds(ctx, theme, seed) {
+  _renderParallaxClouds(ctx, theme) {
     const S = this.sprites.scale || 2;
     const W = LOGICAL_WIDTH * S;
     const H = LOGICAL_HEIGHT * S;
-    const { clouds } = this.backdrops.get(theme, seed);
+    const { clouds } = this.backdrops.get(theme);
     const mapH = clouds.height;
     // Clouds drift 1.55x faster than ground for crisp 3D altitude parallax
     const scrollPx = Math.floor((this.scrollY * S * 1.55) % mapH);

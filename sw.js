@@ -1,10 +1,13 @@
-const CACHE_NAME = 'raptor-shadows-v3';
+const CACHE_NAME = 'raptor-shadows-v4';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
   './icon.svg',
+  './assets/bg_coastal.jpg',
+  './assets/bg_jungle.jpg',
+  './assets/bg_alien.jpg',
   './js/main.js',
   './js/data.js',
   './js/sprites.js',
