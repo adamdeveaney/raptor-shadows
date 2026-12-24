@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1018" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Raptor Shadows" />
+  <title>Raptor: Call of the Shadows — Mobile Edition</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+      <canvas id="game-canvas" width="270" height="480"></canvas>
+
+      <!-- IN-GAME HUD -->
+      <div id="hud" class="overlay hidden">
+        <div class="hud-top">
+          <div class="hud-bars">
+            <div class="bar-row">
+              <span class="bar-label">HULL</span>
+              <div class="bar-track">
+                <div id="hud-hull-fill" class="bar-fill hull-fill"></div>
+              </div>
+              <span id="hud-hull-val" class="bar-num">100</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">SHLD</span>
+              <div id="hud-shield-pips" class="shield-pips"></div>
+            </div>
+          </div>
+
+          <div class="hud-meta">
+            <div id="hud-cash" class="cash-readout">$0</div>
+            <div id="hud-wave" class="wave-readout">BRAVO W1</div>
+          </div>
+
+          <div class="hud-actions">
+            <button id="btn-mute" class="icon-btn" aria-label="Toggle Sound" title="Sound">🔊</button>
+            <button id="btn-pause" class="icon-btn" aria-label="Pause" title="Pause">❚❚</button>
+          </div>
+        </div>
+
+        <!-- ION SCANNER BOSS BAR -->
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-hud-header">
+            <span id="boss-name">HOSTILE BOSS</span>
+            <span id="boss-pct">100%</span>
+          </div>
+          <div class="boss-bar-track">
+            <div id="boss-bar-fill" class="boss-bar-fill"></div>
+          </div>
+        </div>
+
+        <!-- WAVE / WARNING BANNER -->
+        <div id="center-banner" class="center-banner hidden">
+          <div id="banner-sub" class="banner-sub">BRAVO SECTOR</div>
+          <div id="banner-main" class="banner-main">WAVE 1</div>
+          <div id="banner-hint" class="banner-hint">AUTOFIRE ACTIVE • DRAG ANYWHERE TO FLY</div>
+        </div>
+
+        <!-- BOTTOM THUMB CONTROLS -->
+        <div class="hud-bottom">
+          <button id="btn-cycle-weapon" class="combat-btn weapon-btn" type="button">
+            <span class="combat-btn-tag">SEC WEAPON</span>
+            <canvas id="hud-weapon-icon" width="24" height="24" class="pixel-icon"></canvas>
+            <span id="hud-weapon-name" class="combat-btn-val">NONE</span>
+          </button>
+
+          <button id="btn-mega-bomb" class="combat-btn bomb-btn" type="button">
+            <span class="combat-btn-tag">MEGA BOMB</span>
+            <span class="bomb-glyph">☢</span>
+            <span id="hud-bomb-count" class="combat-btn-val">0 / 5</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TITLE SCREEN -->
+      <div id="screen-title" class="screen-panel">
+        <div class="title-emblem">
+          <div class="title-kicker">CYGNUS MERCENARY COMMAND • MOBILE</div>
+          <h1 class="game-title">RAPTOR</h1>
+          <div class="game-subtitle">CALL OF THE SHADOWS</div>
+          <canvas id="title-ship-preview" width="96" height="96" class="pixel-preview"></canvas>
+        </div>
+
+        <div class="panel-box compact-box">
+          <div class="section-label">DIFFICULTY</div>
+          <div id="difficulty-picker" class="seg-group">
+            <button class="seg-btn" data-diff="rookie">ROOKIE</button>
+            <button class="seg-btn active" data-diff="veteran">VETERAN</button>
+            <button class="seg-btn" data-diff="elite">ELITE</button>
+          </div>
+        </div>
+
+        <div class="title-buttons">
+          <button id="btn-continue" class="metal-btn primary-btn hidden">CONTINUE MISSION</button>
+          <button id="btn-new-game" class="metal-btn primary-btn">LAUNCH CAMPAIGN</button>
+          <button id="btn-how-to" class="metal-btn">CONTROLS &amp; BRIEFING</button>
+        </div>
+
+        <div class="title-footer">
+          3 SECTORS • 27 WAVES • 13 WEAPONS • INVISIBLE JOYSTICK &amp; AUTOFIRE
+        </div>
+      </div>
+
+      <!-- HANGAR & MISSION CONTROL -->
+      <div id="screen-hangar" class="screen-panel hidden">
+        <div class="hangar-header">
+          <div>
+            <div class="hangar-title">MERCENARY HANGAR</div>
+            <div id="hangar-rank" class="hangar-sub">VETERAN • CALLSIGN RAPTOR</div>
+          </div>
+          <div class="hangar-cash-box">
+            <div class="cash-label">CREDITS</div>
+            <div id="hangar-cash" class="hangar-cash">$0</div>
+          </div>
+        </div>
+
+        <div class="hangar-ship-strip">
+          <canvas id="hangar-ship-canvas" width="84" height="68" class="pixel-preview small-preview"></canvas>
+          <div class="ship-status-grid">
+            <div class="stat-chip">
+              <span class="stat-k">HULL</span>
+              <span id="hangar-hull" class="stat-v">100%</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-k">SHIELDS</span>
+              <span id="hangar-shields" class="stat-v">0 / 5</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-k">BOMBS</span>
+              <span id="hangar-bombs" class="stat-v">1 / 5</span>
+            </div>
+            <div class="stat-chip">
+              <span class="stat-k">SCANNER</span>
+              <span id="hangar-scanner" class="stat-v">OFF</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hangar-tabs">
+          <button class="tab-btn active" data-tab="missions">MISSIONS</button>
+          <button class="tab-btn" data-tab="primary">PRIMARY</button>
+          <button class="tab-btn" data-tab="secondary">SECONDARY</button>
+          <button class="tab-btn" data-tab="defense">DEFENSE</button>
+        </div>
+
+        <!-- TAB: MISSIONS -->
+        <div id="tab-missions" class="hangar-body">
+          <div class="sector-selector" id="sector-selector">
+            <button class="sector-btn active" data-sector="bravo">
+              <span class="sec-name">BRAVO</span>
+              <span class="sec-sub">COASTAL</span>
+            </button>
+            <button class="sector-btn" data-sector="tango">
+              <span class="sec-name">TANGO</span>
+              <span class="sec-sub">JUNGLE</span>
+            </button>
+            <button class="sector-btn" data-sector="outer">
+              <span class="sec-name">OUTER</span>
+              <span class="sec-sub">ALIEN</span>
+            </button>
+          </div>
+
+          <div id="sector-desc" class="sector-desc"></div>
+          <div id="wave-grid" class="wave-grid"></div>
+          <div id="wave-detail" class="wave-detail"></div>
+        </div>
+
+        <!-- TAB: SHOP LISTS -->
+        <div id="tab-shop" class="hangar-body hidden">
+          <div id="shop-hint" class="shop-hint"></div>
+          <div id="shop-list" class="shop-list"></div>
+        </div>
+
+        <div class="hangar-footer">
+          <button id="btn-hangar-settings" class="metal-btn small-btn">SETTINGS</button>
+          <button id="btn-launch-wave" class="metal-btn launch-btn">FLY WAVE 1 ▶</button>
+        </div>
+      </div>
+
+      <!-- MISSION DEBRIEF / GAME OVER -->
+      <div id="screen-debrief" class="screen-panel hidden">
+        <div class="debrief-box">
+          <div id="debrief-kicker" class="title-kicker">MISSION COMPLETE</div>
+          <h2 id="debrief-title" class="debrief-title">BRAVO WAVE 1 CLEARED</h2>
+          <div id="debrief-stats" class="debrief-stats"></div>
+          <div class="debrief-actions">
+            <button id="btn-debrief-hangar" class="metal-btn primary-btn">RETURN TO HANGAR</button>
+            <button id="btn-debrief-next" class="metal-btn launch-btn">NEXT WAVE ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAUSE & SETTINGS MODAL -->
+      <div id="screen-pause" class="modal-backdrop hidden">
+        <div class="modal-box">
+          <h3 class="modal-title">FLIGHT CONTROLS &amp; OPTIONS</h3>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Touch Control Mode</div>
+              <div class="setting-desc">Invisible thumbstick or 1:1 relative drag</div>
+            </div>
+            <div class="seg-group compact-seg">
+              <button class="seg-btn" data-ctrl="joystick">JOYSTICK</button>
+              <button class="seg-btn" data-ctrl="drag">1:1 DRAG</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Joystick Sensitivity</div>
+              <div class="setting-desc">Steering responsiveness</div>
+            </div>
+            <input id="opt-sensitivity" type="range" min="0.6" max="1.6" step="0.1" value="1.0" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Sound &amp; Music</div>
+              <div class="setting-desc">Synthesized retro FM audio</div>
+            </div>
+            <div class="seg-group compact-seg">
+              <button class="seg-btn" data-audio="on">ON</button>
+              <button class="seg-btn" data-audio="sfx">SFX ONLY</button>
+              <button class="seg-btn" data-audio="off">MUTE</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Difficulty</div>
+              <div class="setting-desc">Enemy durability &amp; aggression</div>
+            </div>
+            <div class="seg-group compact-seg">
+              <button class="seg-btn" data-pause-diff="rookie">ROOKIE</button>
+              <button class="seg-btn" data-pause-diff="veteran">VETERAN</button>
+              <button class="seg-btn" data-pause-diff="elite">ELITE</button>
+            </div>
+          </div>
+
+          <div class="modal-buttons">
+            <button id="btn-resume" class="metal-btn primary-btn">RESUME</button>
+            <button id="btn-abort" class="metal-btn danger-btn">ABORT TO HANGAR</button>
+            <button id="btn-reset-save" class="metal-btn small-btn danger-outline">RESET SAVE DATA</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BRIEFING / HOW TO PLAY MODAL -->
+      <div id="screen-howto" class="modal-backdrop hidden">
+        <div class="modal-box">
+          <h3 class="modal-title">PILOT BRIEFING</h3>
+          <ul class="briefing-list">
+            <li><strong>Invisible Joystick:</strong> Touch &amp; drag anywhere on the screen to steer your Raptor smoothly. No bulky onscreen stick!</li>
+            <li><strong>Always-On Autofire:</strong> All owned Primary weapons + your active Secondary weapon fire automatically.</li>
+            <li><strong>Air vs. Ground Targets:</strong> Ground turrets, tanks, ships, and buildings require <em>Ground</em> or <em>Air+Ground</em> weapons (Machine Guns, Air-to-Ground Missiles, Dumbfire, Pulse Cannon, Beams).</li>
+            <li><strong>Hangar Upgrades:</strong> Blow up enemies and corporate buildings for credits. Buy shields, Ion Scanner (boss health bar), Mega Bombs, and devastating weapons. You can sell gear back at 50% value.</li>
+            <li><strong>Desktop Keys:</strong> WASD / Arrows or Mouse Drag to fly • Q/E/Alt to swap secondary weapon • Space for Mega Bomb • Esc to pause.</li>
+          </ul>
+          <button id="btn-close-howto" class="metal-btn primary-btn">UNDERSTOOD</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

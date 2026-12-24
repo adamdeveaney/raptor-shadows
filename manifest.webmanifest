@@ -1,0 +1,18 @@
+{
+  "name": "Raptor: Call of the Shadows — Mobile",
+  "short_name": "Raptor",
+  "description": "Retro 16-bit top-down mercenary space & air shooter with invisible joystick controls, autofire weapons, 3 sectors, 27 waves, and Hangar upgrades.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b12",
+  "theme_color": "#0b1018",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
