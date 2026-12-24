@@ -1,4 +1,4 @@
-const CACHE_NAME = 'raptor-shadows-v1';
+const CACHE_NAME = 'raptor-shadows-v2';
 const ASSETS = [
   './',
   './index.html',

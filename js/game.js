@@ -65,6 +65,7 @@ export class RaptorGame {
     this.playerBullets = [];
     this.enemyBullets = [];
     this.beams = [];
+    this.explosions = [];
     this.particles = [];
     this.pickups = [];
     this.popups = [];
@@ -114,6 +115,7 @@ export class RaptorGame {
     this.playerBullets = [];
     this.enemyBullets = [];
     this.beams = [];
+    this.explosions = [];
     this.particles = [];
     this.pickups = [];
     this.popups = [];
@@ -1140,12 +1142,21 @@ export class RaptorGame {
   }
 
   _spawnExplosion(x, y, scale = 1) {
-    const colors = ['#ffffff', '#fff099', '#ffb636', '#ff5522', '#7a2c1c', '#3d3d42'];
-    const count = Math.round(14 * scale);
+    // 7-frame 2x animated pixel fireball
+    this.explosions.push({
+      x,
+      y,
+      scale,
+      age: 0,
+      dur: 0.44 + scale * 0.08,
+    });
+    // Accompanied by hot glowing debris sparks
+    const colors = ['#ffffff', '#fff099', '#ffb636', '#ff5522', '#8f3018'];
+    const count = Math.round(12 * scale);
     for (let i = 0; i < count; i++) {
       const ang = rand(0, Math.PI * 2);
-      const spd = rand(18, 95 * scale);
-      const life = rand(0.25, 0.58);
+      const spd = rand(24, 115 * scale);
+      const life = rand(0.22, 0.52);
       this.particles.push({
         x: x + rand(-5, 5) * scale,
         y: y + rand(-5, 5) * scale,
@@ -1153,13 +1164,19 @@ export class RaptorGame {
         vy: Math.sin(ang) * spd,
         life,
         maxLife: life,
-        size: Math.max(2, Math.round(rand(2, 5) * scale)),
+        size: Math.max(2, Math.round(rand(2, 4) * scale)),
         color: colors[Math.floor(Math.random() * colors.length)],
       });
     }
   }
 
   _updateParticles(dt) {
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      const ex = this.explosions[i];
+      ex.age += dt;
+      ex.y += this.scrollSpeed * 0.25 * dt;
+      if (ex.age >= ex.dur) this.explosions.splice(i, 1);
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.x += pt.vx * dt;
@@ -1206,26 +1223,30 @@ export class RaptorGame {
     });
   }
 
-  // === RENDERING ===
+  // === NATIVE 2x (540x960) HIGH-DETAIL PIXEL RENDERING ===
   _renderBackdropIdle() {
     const ctx = this.ctx;
+    const S = this.sprites.scale || 2;
     this._renderTerrain(ctx, 'coastal', 7);
-    ctx.fillStyle = 'rgba(4, 8, 16, 0.45)';
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.fillStyle = 'rgba(4, 8, 16, 0.42)';
+    ctx.fillRect(0, 0, LOGICAL_WIDTH * S, LOGICAL_HEIGHT * S);
   }
 
   _renderTerrain(ctx, theme, seed) {
+    const S = this.sprites.scale || 2;
     const tiles = this.sprites.tiles[theme];
-    const T = 32;
-    const cols = Math.ceil(LOGICAL_WIDTH / T) + 1;
-    const rows = Math.ceil(LOGICAL_HEIGHT / T) + 2;
-    const scrollTiles = Math.floor(this.scrollY / T);
-    const offsetY = Math.floor(this.scrollY % T);
+    const T = 32 * S; // 64x64 native 2x tiles
+    const W = LOGICAL_WIDTH * S;
+    const H = LOGICAL_HEIGHT * S;
+    const cols = Math.ceil(W / T) + 1;
+    const rows = Math.ceil(H / T) + 2;
+    const scrollPx = this.scrollY * S;
+    const scrollTiles = Math.floor(scrollPx / T);
+    const offsetY = Math.floor(scrollPx % T);
 
     for (let r = -1; r < rows; r++) {
       const worldRow = r - scrollTiles;
       for (let c = 0; c < cols; c++) {
-        // Organic island/canyon/fortress clusters using smooth hash noise
         const h1 = tileHash(Math.floor(c / 2), Math.floor(worldRow / 2), seed);
         const h2 = tileHash(c, worldRow, seed + 5);
         let tile = tiles.water;
@@ -1243,193 +1264,259 @@ export class RaptorGame {
 
   _render() {
     const ctx = this.ctx;
+    const S = this.sprites.scale || 2;
+    const W = LOGICAL_WIDTH * S;
+    const H = LOGICAL_HEIGHT * S;
+    ctx.imageSmoothingEnabled = false;
     ctx.save();
     if (this.screenShake > 0.2) {
       ctx.translate(
-        Math.round(rand(-this.screenShake, this.screenShake)),
-        Math.round(rand(-this.screenShake, this.screenShake))
+        Math.round(rand(-this.screenShake, this.screenShake) * S),
+        Math.round(rand(-this.screenShake, this.screenShake) * S)
       );
     }
 
-    // 1) Scrolling Sector Terrain
+    // 1) Scrolling 2x Sector Terrain (64x64 tiles)
     this._renderTerrain(ctx, this.sector ? this.sector.theme : 'coastal', this.mapSeed);
 
-    // 2) Smoking craters from destroyed ground buildings/tanks
+    // 2) Smoking 2x craters from destroyed ground buildings/tanks
+    const cr = this.sprites.crater;
     for (const c of this.craters) {
-      ctx.drawImage(this.sprites.crater, Math.round(c.x - 12), Math.round(c.y - 12));
+      ctx.drawImage(cr, Math.round(c.x * S - cr.width / 2), Math.round(c.y * S - cr.height / 2));
     }
 
     // 3) Ground layer enemies (tanks, turrets, ships, buildings, ground bosses)
     for (const e of this.enemies) {
       if (e.layer !== 'ground') continue;
-      this._drawEnemy(ctx, e);
+      this._drawEnemy(ctx, e, S);
     }
 
-    // 4) Drop shadows of airborne enemies & player (signature Raptor depth!)
+    // 4) Drop shadows of airborne enemies & player (true Raptor depth!)
     for (const e of this.enemies) {
       if (e.layer !== 'air') continue;
       const sh = this.sprites.enemyShadows[e.id];
-      if (sh) ctx.drawImage(sh, Math.round(e.x - sh.width / 2 + 8), Math.round(e.y - sh.height / 2 + 12));
+      if (sh) ctx.drawImage(sh, Math.round(e.x * S - sh.width / 2 + 16), Math.round(e.y * S - sh.height / 2 + 24));
     }
     if (this.player && this.state !== 'dead_delay') {
       const pSh = this.sprites.playerShadow[this.player.bank];
-      if (pSh) ctx.drawImage(pSh, Math.round(this.player.x - pSh.width / 2 + 10), Math.round(this.player.y - pSh.height / 2 + 14));
+      if (pSh) ctx.drawImage(pSh, Math.round(this.player.x * S - pSh.width / 2 + 20), Math.round(this.player.y * S - pSh.height / 2 + 28));
     }
 
-    // 5) Pickups
+    // 5) 2x Pickups
     for (const pk of this.pickups) {
       const spr = this.sprites.pickups[pk.kind];
-      if (spr) ctx.drawImage(spr, Math.round(pk.x - 7), Math.round(pk.y - 7));
+      if (spr) ctx.drawImage(spr, Math.round(pk.x * S - spr.width / 2), Math.round(pk.y * S - spr.height / 2));
     }
 
-    // 6) Player Laser / Deathray Beams
+    // 6) 2x Multi-Core Laser / Deathray Beams
     for (const bm of this.beams) {
+      const x1 = Math.round(bm.x1 * S);
+      const y1 = Math.round(bm.y1 * S);
+      const x2 = Math.round(bm.x2 * S);
+      const y2 = Math.round(bm.y2 * S);
+
+      // Outer bloom
       ctx.strokeStyle = bm.color;
-      ctx.lineWidth = bm.width;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = bm.width * S + 6;
       ctx.beginPath();
-      ctx.moveTo(Math.round(bm.x1), Math.round(bm.y1));
-      ctx.lineTo(Math.round(bm.x2), Math.round(bm.y2));
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
       ctx.stroke();
 
-      ctx.strokeStyle = bm.core;
-      ctx.lineWidth = Math.max(1, bm.width - 3);
+      // Main beam
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = bm.width * S;
       ctx.beginPath();
-      ctx.moveTo(Math.round(bm.x1), Math.round(bm.y1));
-      ctx.lineTo(Math.round(bm.x2), Math.round(bm.y2));
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Hot white inner filament
+      ctx.strokeStyle = bm.core;
+      ctx.lineWidth = Math.max(2, bm.width * S - 6);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
       ctx.stroke();
     }
 
-    // 7) Player Projectiles
+    // 7) 2x Detailed Player Projectiles
     for (const b of this.playerBullets) {
-      const x = Math.round(b.x);
-      const y = Math.round(b.y);
+      const x = Math.round(b.x * S);
+      const y = Math.round(b.y * S);
       if (b.kind === 'mg' || b.kind === 'minigun') {
-        ctx.fillStyle = '#ffae36';
-        ctx.fillRect(x - 1, y - 4, 2, 7);
-        ctx.fillStyle = '#fff9d6';
-        ctx.fillRect(x, y - 4, 1, 4);
+        ctx.fillStyle = '#c45512';
+        ctx.fillRect(x - 2, y - 9, 4, 15);
+        ctx.fillStyle = '#ffb636';
+        ctx.fillRect(x - 1, y - 9, 2, 13);
+        ctx.fillStyle = '#fffce0';
+        ctx.fillRect(x - 1, y - 9, 2, 6);
       } else if (b.kind === 'plasma') {
-        ctx.fillStyle = '#1ca6ff';
-        ctx.fillRect(x - 2, y - 5, 4, 10);
-        ctx.fillStyle = '#dcfbff';
-        ctx.fillRect(x - 1, y - 4, 2, 8);
+        ctx.fillStyle = '#0f6ec4';
+        ctx.fillRect(x - 4, y - 11, 8, 22);
+        ctx.fillStyle = '#3ee6ff';
+        ctx.fillRect(x - 3, y - 10, 6, 18);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 1, y - 8, 2, 12);
       } else if (b.kind === 'pulse') {
-        ctx.fillStyle = '#26d96e';
-        ctx.fillRect(x - 3, y - 5, 6, 10);
-        ctx.fillStyle = '#e6ffef';
-        ctx.fillRect(x - 1, y - 3, 2, 6);
+        ctx.fillStyle = '#148742';
+        ctx.fillRect(x - 6, y - 11, 12, 22);
+        ctx.fillStyle = '#43f07d';
+        ctx.fillRect(x - 4, y - 9, 8, 18);
+        ctx.fillStyle = '#e8fff0';
+        ctx.fillRect(x - 2, y - 6, 4, 12);
       } else if (b.kind === 'emp') {
-        ctx.fillStyle = '#1c8ce8';
-        ctx.fillRect(x - 4, y - 4, 8, 8);
-        ctx.fillStyle = '#aef9ff';
-        ctx.fillRect(x - 2, y - 2, 4, 4);
+        ctx.fillStyle = '#186bb5';
+        ctx.fillRect(x - 8, y - 8, 16, 16);
+        ctx.fillStyle = '#3ee6ff';
+        ctx.fillRect(x - 6, y - 6, 12, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 3, y - 3, 6, 6);
       } else {
-        // Missiles / Rockets
-        ctx.fillStyle = b.kind === 'a2g' ? '#ffb636' : b.kind === 'dumbfire' ? '#ff4a4a' : '#e6f0fa';
-        ctx.fillRect(x - 2, y - 4, 4, 8);
+        // 2x Shaded Missiles / Rockets with fins & fiery plume
+        const body = b.kind === 'a2g' ? '#9cb376' : b.kind === 'dumbfire' ? '#e84b3c' : '#e6f0fa';
+        const tip = b.kind === 'a2g' ? '#ffb636' : b.kind === 'dumbfire' ? '#fff099' : '#3ee6ff';
+        ctx.fillStyle = '#141921';
+        ctx.fillRect(x - 4, y - 9, 8, 18);
+        ctx.fillStyle = body;
+        ctx.fillRect(x - 3, y - 6, 6, 13);
+        ctx.fillStyle = tip;
+        ctx.fillRect(x - 2, y - 9, 4, 4);
+        // Tail fins
+        ctx.fillStyle = '#5c6e82';
+        ctx.fillRect(x - 5, y + 3, 10, 4);
+        // Exhaust flame
         ctx.fillStyle = '#ff6622';
-        ctx.fillRect(x - 1, y + 4, 2, 3);
+        ctx.fillRect(x - 2, y + 8, 4, 6);
+        ctx.fillStyle = '#fff5b8';
+        ctx.fillRect(x - 1, y + 8, 2, 3);
       }
     }
 
-    // 8) Airborne enemies & air bosses
+    // 8) Airborne 2x enemies & air bosses
     for (const e of this.enemies) {
       if (e.layer !== 'air') continue;
-      this._drawEnemy(ctx, e);
+      this._drawEnemy(ctx, e, S);
     }
 
-    // 9) Raptor Player Ship
+    // 9) 2x Raptor Player Ship
     if (this.player && this.state !== 'dead_delay') {
-      this._drawPlayer(ctx, this.player);
+      this._drawPlayer(ctx, this.player, S);
     }
 
-    // 10) Enemy Projectiles (high contrast bright cores so dodging is crystal clear!)
+    // 10) 2x Enemy Projectiles (crisp glowing plasma orbs with dark rim for clarity)
     for (const b of this.enemyBullets) {
-      const x = Math.round(b.x);
-      const y = Math.round(b.y);
+      const x = Math.round(b.x * S);
+      const y = Math.round(b.y * S);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(x - 6, y - 6, 12, 12);
       ctx.fillStyle = b.color;
-      ctx.fillRect(x - 3, y - 3, 6, 6);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x - 1, y - 1, 2, 2);
+      ctx.fillRect(x - 5, y - 5, 10, 10);
+      ctx.fillStyle = '#fff5d6';
+      ctx.fillRect(x - 2, y - 2, 4, 4);
     }
 
     // 11) Mega Bomb shockwave ring
     if (this.bombWave) {
-      ctx.strokeStyle = 'rgba(255, 224, 120, 0.9)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255, 224, 120, 0.92)';
+      ctx.lineWidth = 10;
       ctx.beginPath();
-      ctx.arc(this.bombWave.x, this.bombWave.y, this.bombWave.r, 0, Math.PI * 2);
+      ctx.arc(this.bombWave.x * S, this.bombWave.y * S, this.bombWave.r * S, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(this.bombWave.x * S, this.bombWave.y * S, this.bombWave.r * S, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // 12) Explosions & particles
+    // 12) 7-Frame Animated 2x Pixel Fireball Explosions
+    const exFrames = this.sprites.explosions;
+    for (const ex of this.explosions) {
+      const idx = Math.min(exFrames.length - 1, Math.floor((ex.age / ex.dur) * exFrames.length));
+      const spr = exFrames[idx];
+      const dw = Math.round(spr.width * ex.scale);
+      const dh = Math.round(spr.height * ex.scale);
+      ctx.drawImage(spr, Math.round(ex.x * S - dw / 2), Math.round(ex.y * S - dh / 2), dw, dh);
+    }
+
+    // 13) Debris sparks & smoke particles
     for (const pt of this.particles) {
       ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
       ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(pt.x - pt.size / 2), Math.round(pt.y - pt.size / 2), pt.size, pt.size);
+      const sz = Math.round(pt.size * S);
+      ctx.fillRect(Math.round(pt.x * S - sz / 2), Math.round(pt.y * S - sz / 2), sz, sz);
     }
     ctx.globalAlpha = 1;
 
-    // 13) Cash & repair popups
-    ctx.font = 'bold 8px Consolas, monospace';
+    // 14) 2x Crisp Cash & Repair Popups
+    ctx.font = 'bold 15px Consolas, monospace';
     ctx.textAlign = 'center';
     for (const pp of this.popups) {
       ctx.globalAlpha = clamp(pp.life / pp.maxLife, 0, 1);
       ctx.fillStyle = '#000000';
-      ctx.fillText(pp.text, Math.round(pp.x) + 1, Math.round(pp.y) + 1);
+      ctx.fillText(pp.text, Math.round(pp.x * S) + 2, Math.round(pp.y * S) + 2);
       ctx.fillStyle = pp.color || '#ffd86b';
-      ctx.fillText(pp.text, Math.round(pp.x), Math.round(pp.y));
+      ctx.fillText(pp.text, Math.round(pp.x * S), Math.round(pp.y * S));
     }
     ctx.globalAlpha = 1;
 
     // Screen flash (Mega Bomb / Boss kill)
     if (this.flashAlpha > 0.01) {
       ctx.fillStyle = `rgba(255, 245, 210, ${this.flashAlpha})`;
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.fillRect(0, 0, W, H);
     }
 
     ctx.restore();
   }
 
-  _drawEnemy(ctx, e) {
+  _drawEnemy(ctx, e, S) {
     const spr = e.flash > 0 ? this.sprites.enemyFlashes[e.id] : this.sprites.enemies[e.id];
+    const ex = Math.round(e.x * S);
+    const ey = Math.round(e.y * S);
     if (spr) {
-      ctx.drawImage(spr, Math.round(e.x - spr.width / 2), Math.round(e.y - spr.height / 2));
+      ctx.drawImage(spr, Math.round(ex - spr.width / 2), Math.round(ey - spr.height / 2));
     }
     // EMP stun crackle visual
     if (e.stunTimer > 0) {
       ctx.strokeStyle = '#3ee6ff';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(e.x - e.w / 2), Math.round(e.y - e.h / 2), e.w, e.h);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(Math.round(ex - (e.w * S) / 2), Math.round(ey - (e.h * S) / 2), e.w * S, e.h * S);
     }
-    // Boss turrets
+    // Boss turrets (36x36 native 2x)
     if (e.isBoss && e.turrets) {
       for (const t of e.turrets) {
         const tspr = t.dead ? this.sprites.bossTurretDead : this.sprites.bossTurret;
-        ctx.drawImage(tspr, Math.round(e.x + t.ox - 9), Math.round(e.y + t.oy - 9));
+        const tx = Math.round((e.x + t.ox) * S);
+        const ty = Math.round((e.y + t.oy) * S);
+        ctx.drawImage(tspr, Math.round(tx - tspr.width / 2), Math.round(ty - tspr.height / 2));
         if (!t.dead && t.flash > 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.8)';
-          ctx.fillRect(Math.round(e.x + t.ox - 7), Math.round(e.y + t.oy - 7), 14, 14);
+          ctx.fillStyle = 'rgba(255,255,255,0.82)';
+          ctx.fillRect(tx - 12, ty - 12, 24, 24);
         }
       }
     }
   }
 
-  _drawPlayer(ctx, p) {
+  _drawPlayer(ctx, p, S) {
     const spr = this.sprites.player[p.bank];
-    const x = Math.round(p.x - spr.width / 2);
-    const y = Math.round(p.y - spr.height / 2);
+    const px0 = Math.round(p.x * S);
+    const py0 = Math.round(p.y * S);
+    const x = Math.round(px0 - spr.width / 2);
+    const y = Math.round(py0 - spr.height / 2);
 
-    // Animated twin afterburner flames
-    const flameH = 4 + (Math.floor(p.thrusterAnim) % 3) * 2;
-    ctx.fillStyle = '#ff6622';
-    ctx.fillRect(Math.round(p.x - 3), Math.round(p.y + 14), 2, flameH);
-    ctx.fillRect(Math.round(p.x + 1), Math.round(p.y + 14), 2, flameH);
-    ctx.fillStyle = '#fff5b8';
-    ctx.fillRect(Math.round(p.x - 3), Math.round(p.y + 14), 2, Math.max(2, flameH - 2));
-    ctx.fillRect(Math.round(p.x + 1), Math.round(p.y + 14), 2, Math.max(2, flameH - 2));
+    // 2x Multi-layered animated twin afterburner flames
+    const flameH = 10 + (Math.floor(p.thrusterAnim) % 3) * 5;
+    for (const ox of [-5, 1]) {
+      ctx.fillStyle = '#ff4a1c';
+      ctx.fillRect(px0 + ox, py0 + 27, 4, flameH + 4);
+      ctx.fillStyle = '#ffae36';
+      ctx.fillRect(px0 + ox + 1, py0 + 27, 2, flameH);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px0 + ox + 1, py0 + 27, 2, Math.max(4, flameH - 6));
+    }
 
-    // Flicker softly if brief invuln active
     if (p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0 && p.shieldHitFlash <= 0) {
       ctx.globalAlpha = 0.65;
     }
@@ -1438,15 +1525,20 @@ export class RaptorGame {
 
     if (p.hitFlash > 0) {
       ctx.fillStyle = 'rgba(255, 80, 50, 0.55)';
-      ctx.fillRect(x + 4, y + 4, spr.width - 8, spr.height - 8);
+      ctx.fillRect(x + 8, y + 8, spr.width - 16, spr.height - 16);
     }
 
-    // Phase Shield aura
+    // 2x Shimmering Phase Shield aura
     if (p.shields > 0 || p.shieldHitFlash > 0) {
-      ctx.strokeStyle = p.shieldHitFlash > 0 ? '#ffffff' : 'rgba(62, 230, 255, 0.42)';
-      ctx.lineWidth = p.shieldHitFlash > 0 ? 2 : 1;
+      ctx.strokeStyle = p.shieldHitFlash > 0 ? '#ffffff' : 'rgba(62, 230, 255, 0.55)';
+      ctx.lineWidth = p.shieldHitFlash > 0 ? 4 : 2;
       ctx.beginPath();
-      ctx.ellipse(Math.round(p.x), Math.round(p.y), 17, 19, 0, 0, Math.PI * 2);
+      ctx.ellipse(px0, py0, 35, 39, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(180, 252, 255, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(px0, py0, 31, 35, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
   }

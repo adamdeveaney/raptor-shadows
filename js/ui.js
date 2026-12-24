@@ -20,8 +20,18 @@ export class GameUI {
     this.bannerTimeout = null;
 
     this._cacheDom();
+    this._applyUiTextures();
     this._bindEvents();
     this._renderTitleShip();
+  }
+
+  _applyUiTextures() {
+    if (this.sprites.ui?.metalPatternUrl) {
+      document.documentElement.style.setProperty(
+        '--ui-metal-tex',
+        `url(${this.sprites.ui.metalPatternUrl})`
+      );
+    }
   }
 
   _cacheDom() {
@@ -238,8 +248,39 @@ export class GameUI {
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, c.width, c.height);
+
+    // Draw detailed pixel-art tactical launch pad ring behind Raptor
+    ctx.fillStyle = '#0a121f';
+    ctx.fillRect(0, 0, c.width, c.height);
+    // Subtle radar grid
+    ctx.fillStyle = 'rgba(62, 230, 255, 0.1)';
+    for (let i = 16; i < c.width; i += 16) {
+      ctx.fillRect(i, 0, 1, c.height);
+      ctx.fillRect(0, i, c.width, 1);
+    }
+    // Corner brackets
+    ctx.fillStyle = '#3ee6ff';
+    ctx.fillRect(4, 4, 14, 2); ctx.fillRect(4, 4, 2, 14);
+    ctx.fillRect(c.width - 18, 4, 14, 2); ctx.fillRect(c.width - 6, 4, 2, 14);
+    ctx.fillRect(4, c.height - 6, 14, 2); ctx.fillRect(4, c.height - 18, 2, 14);
+    ctx.fillRect(c.width - 18, c.height - 6, 14, 2); ctx.fillRect(c.width - 6, c.height - 18, 2, 14);
+
+    // Drop shadow + afterburner plumes + 2x Raptor jet (scaled 2x cleanly to 128x144!)
     const ship = this.sprites.player[0];
-    ctx.drawImage(ship, 18, 12, ship.width * 2, ship.height * 2);
+    const sh = this.sprites.playerShadow[0];
+    const dw = ship.width * 2;
+    const dh = ship.height * 2;
+    const ox = Math.round((c.width - dw) / 2);
+    const oy = Math.round((c.height - dh) / 2) - 2;
+    ctx.drawImage(sh, ox + 10, oy + 12, dw, dh);
+    // Twin afterburners
+    ctx.fillStyle = '#ff5522';
+    ctx.fillRect(c.width / 2 - 11, oy + 124, 8, 20);
+    ctx.fillRect(c.width / 2 + 3, oy + 124, 8, 20);
+    ctx.fillStyle = '#ffdd66';
+    ctx.fillRect(c.width / 2 - 9, oy + 124, 4, 14);
+    ctx.fillRect(c.width / 2 + 5, oy + 124, 4, 14);
+    ctx.drawImage(ship, ox, oy, dw, dh);
   }
 
   _renderHangarShip(profile) {
@@ -247,26 +288,37 @@ export class GameUI {
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, c.width, c.height);
-    const ship = this.sprites.player[0];
-    ctx.drawImage(ship, 27, 16, ship.width, ship.height);
 
-    // Subtle visual glow indicators on ship deck for upgrades
+    // Detailed 2x Hangar Launch Bay floor with hazard stripes & riveted plates
+    if (this.sprites.ui?.hangarBayCanvas) {
+      ctx.drawImage(this.sprites.ui.hangarBayCanvas, 0, 0, c.width, c.height);
+    }
+
+    const ship = this.sprites.player[0];
+    const sh = this.sprites.playerShadow[0];
+    const ox = Math.round((c.width - ship.width) / 2);
+    const oy = Math.round((c.height - ship.height) / 2);
+
+    ctx.drawImage(sh, ox + 8, oy + 10);
+    ctx.drawImage(ship, ox, oy);
+
+    // Visual upgrade indicators mounted on the 2x Raptor bay
     if (profile.shields > 0) {
-      ctx.strokeStyle = 'rgba(62,230,255,0.65)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(62,230,255,0.75)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(42, 33, 21, 22, 0, 0, Math.PI * 2);
+      ctx.ellipse(c.width / 2, c.height / 2, 38, 40, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     if (profile.ownedPrimary.includes('plasma_cannon')) {
       ctx.fillStyle = '#3ee6ff';
-      ctx.fillRect(28, 30, 3, 5);
-      ctx.fillRect(53, 30, 3, 5);
+      ctx.fillRect(ox + 12, oy + 28, 5, 10);
+      ctx.fillRect(ox + ship.width - 17, oy + 28, 5, 10);
     }
     if (profile.ownedPrimary.includes('micro_missiles')) {
-      ctx.fillStyle = '#ff6e4a';
-      ctx.fillRect(23, 34, 3, 5);
-      ctx.fillRect(58, 34, 3, 5);
+      ctx.fillStyle = '#ff5c42';
+      ctx.fillRect(ox + 5, oy + 36, 5, 10);
+      ctx.fillRect(ox + ship.width - 10, oy + 36, 5, 10);
     }
   }
 
@@ -430,9 +482,9 @@ export class GameUI {
       const iconWrap = document.createElement('div');
       iconWrap.className = 'shop-icon-wrap';
       const iconCanvas = document.createElement('canvas');
-      iconCanvas.width = 24;
-      iconCanvas.height = 24;
-      iconCanvas.className = 'pixel-icon';
+      iconCanvas.width = 48;
+      iconCanvas.height = 48;
+      iconCanvas.className = 'pixel-icon shop-pixel-icon';
       const ictx = iconCanvas.getContext('2d');
       ictx.imageSmoothingEnabled = false;
       if (this.sprites.icons[item.id]) ictx.drawImage(this.sprites.icons[item.id], 0, 0);
@@ -520,9 +572,9 @@ export class GameUI {
     this.el.hudWeaponName.textContent = secItem ? secItem.shortName : 'NONE';
     const wctx = this.el.hudWeaponIcon.getContext('2d');
     wctx.imageSmoothingEnabled = false;
-    wctx.clearRect(0, 0, 24, 24);
+    wctx.clearRect(0, 0, 48, 48);
     if (secItem && this.sprites.icons[secItem.id]) {
-      wctx.drawImage(this.sprites.icons[secItem.id], 0, 0);
+      wctx.drawImage(this.sprites.icons[secItem.id], 0, 0, 48, 48);
     }
 
     // Boss Ion Scanner HUD
