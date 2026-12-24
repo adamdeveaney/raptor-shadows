@@ -1,4 +1,4 @@
-const CACHE_NAME = 'raptor-shadows-v2';
+const CACHE_NAME = 'raptor-shadows-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './js/main.js',
   './js/data.js',
   './js/sprites.js',
+  './js/backdrop.js',
   './js/audio.js',
   './js/input.js',
   './js/game.js',

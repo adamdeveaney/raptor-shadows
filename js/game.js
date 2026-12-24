@@ -8,6 +8,7 @@ import {
   ENEMY_TYPES,
   SECTOR_BY_ID,
 } from './data.js';
+import { BackdropCache } from './backdrop.js';
 
 function rand(min, max) {
   return min + Math.random() * (max - min);
@@ -30,6 +31,7 @@ export class RaptorGame {
     this.ctx = canvas.getContext('2d');
     this.ctx.imageSmoothingEnabled = false;
     this.sprites = sprites;
+    this.backdrops = new BackdropCache();
     this.audio = audio;
     this.input = input;
     this.hooks = hooks; // { onHudUpdate, onWaveEnd, onBanner, onBossHud }
@@ -1234,31 +1236,38 @@ export class RaptorGame {
 
   _renderTerrain(ctx, theme, seed) {
     const S = this.sprites.scale || 2;
-    const tiles = this.sprites.tiles[theme];
-    const T = 32 * S; // 64x64 native 2x tiles
     const W = LOGICAL_WIDTH * S;
     const H = LOGICAL_HEIGHT * S;
-    const cols = Math.ceil(W / T) + 1;
-    const rows = Math.ceil(H / T) + 2;
-    const scrollPx = this.scrollY * S;
-    const scrollTiles = Math.floor(scrollPx / T);
-    const offsetY = Math.floor(scrollPx % T);
+    const { ground } = this.backdrops.get(theme, seed);
+    const mapH = ground.height;
+    // Scroll downwards smoothly with zero-seam modulo wrapping
+    const scrollPx = Math.floor((this.scrollY * S) % mapH);
+    const yDraw = scrollPx;
 
-    for (let r = -1; r < rows; r++) {
-      const worldRow = r - scrollTiles;
-      for (let c = 0; c < cols; c++) {
-        const h1 = tileHash(Math.floor(c / 2), Math.floor(worldRow / 2), seed);
-        const h2 = tileHash(c, worldRow, seed + 5);
-        let tile = tiles.water;
-        if (c === 4 && Math.abs(worldRow % 18) < 6) {
-          tile = tiles.runway;
-        } else if (h1 > 0.62) {
-          tile = h2 > 0.66 ? tiles.base : tiles.land;
-        } else if (h2 > 0.72) {
-          tile = tiles.water2;
-        }
-        ctx.drawImage(tile, c * T, r * T + offsetY);
-      }
+    // Draw top wrapped slice + bottom slice to fill 540x960 cleanly
+    const srcStart = (mapH - yDraw) % mapH;
+    const firstChunk = Math.min(H, mapH - srcStart);
+    ctx.drawImage(ground, 0, srcStart, W, firstChunk, 0, 0, W, firstChunk);
+    if (firstChunk < H) {
+      const rem = H - firstChunk;
+      ctx.drawImage(ground, 0, 0, W, rem, 0, firstChunk, W, rem);
+    }
+  }
+
+  _renderParallaxClouds(ctx, theme, seed) {
+    const S = this.sprites.scale || 2;
+    const W = LOGICAL_WIDTH * S;
+    const H = LOGICAL_HEIGHT * S;
+    const { clouds } = this.backdrops.get(theme, seed);
+    const mapH = clouds.height;
+    // Clouds drift 1.55x faster than ground for crisp 3D altitude parallax
+    const scrollPx = Math.floor((this.scrollY * S * 1.55) % mapH);
+    const srcStart = (mapH - scrollPx) % mapH;
+    const firstChunk = Math.min(H, mapH - srcStart);
+    ctx.drawImage(clouds, 0, srcStart, W, firstChunk, 0, 0, W, firstChunk);
+    if (firstChunk < H) {
+      const rem = H - firstChunk;
+      ctx.drawImage(clouds, 0, 0, W, rem, 0, firstChunk, W, rem);
     }
   }
 
@@ -1290,6 +1299,9 @@ export class RaptorGame {
       if (e.layer !== 'ground') continue;
       this._drawEnemy(ctx, e, S);
     }
+
+    // 3.5) High-altitude parallax cloud / atmosphere wisps gliding between ground and aircraft
+    this._renderParallaxClouds(ctx, this.sector ? this.sector.theme : 'coastal', this.mapSeed);
 
     // 4) Drop shadows of airborne enemies & player (true Raptor depth!)
     for (const e of this.enemies) {
