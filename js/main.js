@@ -50,10 +50,18 @@ function saveProfile(profile) {
   } catch {}
 }
 
-// Register PWA service worker if supported over HTTP/HTTPS
+// Register PWA service worker & auto-reload once when a newer build takes control
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js')
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   });
 }
 

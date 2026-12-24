@@ -6,9 +6,9 @@ const MAP_W = 540;
 const CLOUD_H = 1920;
 
 const THEME_URLS = {
-  coastal: './assets/bg_coastal.jpg',
-  jungle: './assets/bg_jungle.jpg',
-  alien: './assets/bg_alien.jpg',
+  coastal: new URL('../assets/bg_coastal.jpg?v=5', import.meta.url).href,
+  jungle: new URL('../assets/bg_jungle.jpg?v=5', import.meta.url).href,
+  alien: new URL('../assets/bg_alien.jpg?v=5', import.meta.url).href,
 };
 
 function makeCanvas(w, h) {
@@ -101,15 +101,17 @@ export class BackdropCache {
       this.clouds[theme] = buildCloudLayer(theme, theme.charCodeAt(0) * 13);
 
       const img = new Image();
-      img.decoding = 'async';
-      img.src = url;
-      img.onload = () => {
-        // Bake decoded image onto an offscreen canvas for zero-stutter 60 FPS GPU blitting
-        const c = makeCanvas(img.naturalWidth || MAP_W, img.naturalHeight || 1696);
+      const bake = () => {
+        if (!img.naturalWidth || this.images[theme]) return;
+        const c = makeCanvas(img.naturalWidth, img.naturalHeight);
         const ctx = c.getContext('2d');
         ctx.drawImage(img, 0, 0);
         this.images[theme] = c;
       };
+      img.onload = bake;
+      img.decoding = 'async';
+      img.src = url;
+      if (img.complete && img.naturalWidth > 0) bake();
     }
   }
 
