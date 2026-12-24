@@ -72,15 +72,18 @@ let inFlightSettings = false;
 let lastMission = { sectorId: 'bravo', wave: 1 };
 
 const canvas = document.getElementById('game-canvas');
+let game = null;
+let ui = null;
+
 const sprites = createSpriteBank(
   Object.keys(ENEMY_TYPES),
-  SHOP_ITEMS.map((i) => i.id)
+  SHOP_ITEMS.map((i) => i.id),
+  () => {
+    ui?.refreshShipPreviews(profile);
+  }
 );
 const audio = new RetroAudio();
 audio.setMode(profile.audioMode);
-
-let game = null;
-let ui = null;
 
 const input = new FlightInput(canvas, {
   isPlaying: () => game && game.state === 'playing',

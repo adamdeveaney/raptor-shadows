@@ -67,6 +67,7 @@ export class RaptorGame {
     this.playerBullets = [];
     this.enemyBullets = [];
     this.beams = [];
+    this.muzzleFlashes = [];
     this.explosions = [];
     this.particles = [];
     this.pickups = [];
@@ -118,6 +119,7 @@ export class RaptorGame {
     this.playerBullets = [];
     this.enemyBullets = [];
     this.beams = [];
+    this.muzzleFlashes = [];
     this.explosions = [];
     this.particles = [];
     this.pickups = [];
@@ -395,6 +397,10 @@ export class RaptorGame {
           { x: p.x - 6, y: p.y - 12, vx: 0, vy: -370, dmg: def.damage, target: 'both', kind: 'mg', r: 2.5 },
           { x: p.x + 6, y: p.y - 12, vx: 0, vy: -370, dmg: def.damage, target: 'both', kind: 'mg', r: 2.5 }
         );
+        this.muzzleFlashes.push(
+          { x: p.x - 6, y: p.y - 13, r: 6, color: '#ffcf66', life: 0.055, maxLife: 0.055 },
+          { x: p.x + 6, y: p.y - 13, r: 6, color: '#ffcf66', life: 0.055, maxLife: 0.055 }
+        );
         this.audio.playShot('mg');
         break;
 
@@ -402,6 +408,10 @@ export class RaptorGame {
         this.playerBullets.push(
           { x: p.x - 10, y: p.y - 6, vx: -6, vy: -390, dmg: def.damage, target: 'air', kind: 'plasma', r: 3.5 },
           { x: p.x + 10, y: p.y - 6, vx: 6, vy: -390, dmg: def.damage, target: 'air', kind: 'plasma', r: 3.5 }
+        );
+        this.muzzleFlashes.push(
+          { x: p.x - 10, y: p.y - 8, r: 9, color: '#3ee6ff', life: 0.08, maxLife: 0.08 },
+          { x: p.x + 10, y: p.y - 8, r: 9, color: '#3ee6ff', life: 0.08, maxLife: 0.08 }
         );
         this.audio.playShot('plasma');
         break;
@@ -520,6 +530,10 @@ export class RaptorGame {
         this.playerBullets.push(
           { x: p.x - 8, y: p.y - 10, vx: 0, vy: -390, dmg: def.damage, target: 'both', kind: 'pulse', r: 5 },
           { x: p.x + 8, y: p.y - 10, vx: 0, vy: -390, dmg: def.damage, target: 'both', kind: 'pulse', r: 5 }
+        );
+        this.muzzleFlashes.push(
+          { x: p.x - 8, y: p.y - 11, r: 10, color: '#43f07d', life: 0.08, maxLife: 0.08 },
+          { x: p.x + 8, y: p.y - 11, r: 10, color: '#43f07d', life: 0.08, maxLife: 0.08 }
         );
         this.audio.playShot('plasma');
         break;
@@ -729,17 +743,18 @@ export class RaptorGame {
           b.vx = Math.cos(nextAng) * b.speed;
           b.vy = Math.sin(nextAng) * b.speed;
         }
-        // Pixel smoke trail
-        if (Math.random() < 0.55) {
+        // Volumetric billowing rocket exhaust smoke puffs
+        if (Math.random() < 0.7) {
           this.particles.push({
-            x: b.x,
-            y: b.y + 3,
-            vx: rand(-8, 8),
-            vy: rand(12, 28),
-            life: 0.25,
-            maxLife: 0.25,
-            size: 2,
-            color: b.kind === 'a2g' ? '#d9b57e' : '#b8c7d9',
+            x: b.x + rand(-1.5, 1.5),
+            y: b.y + 4,
+            vx: rand(-10, 10),
+            vy: rand(16, 36),
+            life: 0.34,
+            maxLife: 0.34,
+            size: rand(2.5, 4.5),
+            smoke: true,
+            color: b.kind === 'a2g' ? '#d9c29c' : '#d2dce6',
           });
         }
       }
@@ -1145,35 +1160,72 @@ export class RaptorGame {
   }
 
   _spawnExplosion(x, y, scale = 1) {
-    // 7-frame 2x animated pixel fireball
+    // Volumetric hyperrealistic multi-puff fireball + shockwave ring
+    const puffs = [];
+    const puffCount = Math.max(4, Math.round(5 + scale * 3));
+    for (let i = 0; i < puffCount; i++) {
+      const ang = rand(0, Math.PI * 2);
+      const dist = rand(0, 11 * scale);
+      puffs.push({
+        ox: Math.cos(ang) * dist,
+        oy: Math.sin(ang) * dist,
+        vx: Math.cos(ang) * rand(8, 32 * scale),
+        vy: Math.sin(ang) * rand(8, 32 * scale),
+        r: rand(9, 17) * scale,
+        delay: rand(0, 0.09),
+      });
+    }
     this.explosions.push({
       x,
       y,
       scale,
       age: 0,
-      dur: 0.44 + scale * 0.08,
+      dur: 0.58 + scale * 0.14,
+      puffs,
     });
-    // Accompanied by hot glowing debris sparks
-    const colors = ['#ffffff', '#fff099', '#ffb636', '#ff5522', '#8f3018'];
-    const count = Math.round(12 * scale);
+    // Fiery streaming sparks & billowing dark smoke particles
+    const colors = ['#ffffff', '#fff3a8', '#ffae36', '#ff521c'];
+    const count = Math.round(14 * scale);
     for (let i = 0; i < count; i++) {
       const ang = rand(0, Math.PI * 2);
-      const spd = rand(24, 115 * scale);
-      const life = rand(0.22, 0.52);
+      const spd = rand(36, 145 * scale);
+      const life = rand(0.24, 0.56);
       this.particles.push({
-        x: x + rand(-5, 5) * scale,
-        y: y + rand(-5, 5) * scale,
+        x: x + rand(-4, 4) * scale,
+        y: y + rand(-4, 4) * scale,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         life,
         maxLife: life,
-        size: Math.max(2, Math.round(rand(2, 4) * scale)),
+        size: Math.max(1.5, rand(1.5, 3.2) * scale),
+        spark: true,
         color: colors[Math.floor(Math.random() * colors.length)],
+      });
+    }
+    // Rising dark smoke cloud plumes
+    for (let i = 0; i < Math.round(5 * scale); i++) {
+      const ang = rand(0, Math.PI * 2);
+      const spd = rand(8, 28 * scale);
+      const life = rand(0.55, 0.95);
+      this.particles.push({
+        x: x + rand(-8, 8) * scale,
+        y: y + rand(-8, 8) * scale,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd + this.scrollSpeed * 0.35,
+        life,
+        maxLife: life,
+        size: rand(7, 13) * scale,
+        smoke: true,
+        color: '#1b1d21',
       });
     }
   }
 
   _updateParticles(dt) {
+    for (let i = this.muzzleFlashes.length - 1; i >= 0; i--) {
+      this.muzzleFlashes[i].life -= dt;
+      if (this.muzzleFlashes[i].life <= 0) this.muzzleFlashes.splice(i, 1);
+    }
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       const ex = this.explosions[i];
       ex.age += dt;
@@ -1274,7 +1326,8 @@ export class RaptorGame {
     const S = this.sprites.scale || 2;
     const W = LOGICAL_WIDTH * S;
     const H = LOGICAL_HEIGHT * S;
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.save();
     if (this.screenShake > 0.2) {
       ctx.translate(
@@ -1283,10 +1336,10 @@ export class RaptorGame {
       );
     }
 
-    // 1) Scrolling 2x Sector Terrain (64x64 tiles)
-    this._renderTerrain(ctx, this.sector ? this.sector.theme : 'coastal', this.mapSeed);
+    // 1) Scrolling hyperrealistic Sector Terrain
+    this._renderTerrain(ctx, this.sector ? this.sector.theme : 'coastal');
 
-    // 2) Smoking 2x craters from destroyed ground buildings/tanks
+    // 2) Smoking scorched HD craters from destroyed ground buildings/tanks
     const cr = this.sprites.crater;
     for (const c of this.craters) {
       ctx.drawImage(cr, Math.round(c.x * S - cr.width / 2), Math.round(c.y * S - cr.height / 2));
@@ -1299,168 +1352,171 @@ export class RaptorGame {
     }
 
     // 3.5) High-altitude parallax cloud / atmosphere wisps gliding between ground and aircraft
-    this._renderParallaxClouds(ctx, this.sector ? this.sector.theme : 'coastal', this.mapSeed);
+    this._renderParallaxClouds(ctx, this.sector ? this.sector.theme : 'coastal');
 
-    // 4) Drop shadows of airborne enemies & player (true Raptor depth!)
+    // 4) Soft realistic drop shadows of airborne enemies & player
     for (const e of this.enemies) {
       if (e.layer !== 'air') continue;
       const sh = this.sprites.enemyShadows[e.id];
-      if (sh) ctx.drawImage(sh, Math.round(e.x * S - sh.width / 2 + 16), Math.round(e.y * S - sh.height / 2 + 24));
+      if (sh) ctx.drawImage(sh, Math.round(e.x * S - sh.width / 2 + 18), Math.round(e.y * S - sh.height / 2 + 24));
     }
     if (this.player && this.state !== 'dead_delay') {
       const pSh = this.sprites.playerShadow[this.player.bank];
-      if (pSh) ctx.drawImage(pSh, Math.round(this.player.x * S - pSh.width / 2 + 20), Math.round(this.player.y * S - pSh.height / 2 + 28));
+      if (pSh) ctx.drawImage(pSh, Math.round(this.player.x * S - pSh.width / 2 + 22), Math.round(this.player.y * S - pSh.height / 2 + 28));
     }
 
-    // 5) 2x Pickups
+    // 5) Pickups with subtle beacon glow
     for (const pk of this.pickups) {
       const spr = this.sprites.pickups[pk.kind];
-      if (spr) ctx.drawImage(spr, Math.round(pk.x * S - spr.width / 2), Math.round(pk.y * S - spr.height / 2));
-    }
-
-    // 6) 2x Multi-Core Laser / Deathray Beams
-    for (const bm of this.beams) {
-      const x1 = Math.round(bm.x1 * S);
-      const y1 = Math.round(bm.y1 * S);
-      const x2 = Math.round(bm.x2 * S);
-      const y2 = Math.round(bm.y2 * S);
-
-      // Outer bloom
-      ctx.strokeStyle = bm.color;
-      ctx.globalAlpha = 0.45;
-      ctx.lineWidth = bm.width * S + 6;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-
-      // Main beam
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = bm.width * S;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-
-      // Hot white inner filament
-      ctx.strokeStyle = bm.core;
-      ctx.lineWidth = Math.max(2, bm.width * S - 6);
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    }
-
-    // 7) 2x Detailed Player Projectiles
-    for (const b of this.playerBullets) {
-      const x = Math.round(b.x * S);
-      const y = Math.round(b.y * S);
-      if (b.kind === 'mg' || b.kind === 'minigun') {
-        ctx.fillStyle = '#c45512';
-        ctx.fillRect(x - 2, y - 9, 4, 15);
-        ctx.fillStyle = '#ffb636';
-        ctx.fillRect(x - 1, y - 9, 2, 13);
-        ctx.fillStyle = '#fffce0';
-        ctx.fillRect(x - 1, y - 9, 2, 6);
-      } else if (b.kind === 'plasma') {
-        ctx.fillStyle = '#0f6ec4';
-        ctx.fillRect(x - 4, y - 11, 8, 22);
-        ctx.fillStyle = '#3ee6ff';
-        ctx.fillRect(x - 3, y - 10, 6, 18);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - 1, y - 8, 2, 12);
-      } else if (b.kind === 'pulse') {
-        ctx.fillStyle = '#148742';
-        ctx.fillRect(x - 6, y - 11, 12, 22);
-        ctx.fillStyle = '#43f07d';
-        ctx.fillRect(x - 4, y - 9, 8, 18);
-        ctx.fillStyle = '#e8fff0';
-        ctx.fillRect(x - 2, y - 6, 4, 12);
-      } else if (b.kind === 'emp') {
-        ctx.fillStyle = '#186bb5';
-        ctx.fillRect(x - 8, y - 8, 16, 16);
-        ctx.fillStyle = '#3ee6ff';
-        ctx.fillRect(x - 6, y - 6, 12, 12);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - 3, y - 3, 6, 6);
-      } else {
-        // 2x Shaded Missiles / Rockets with fins & fiery plume
-        const body = b.kind === 'a2g' ? '#9cb376' : b.kind === 'dumbfire' ? '#e84b3c' : '#e6f0fa';
-        const tip = b.kind === 'a2g' ? '#ffb636' : b.kind === 'dumbfire' ? '#fff099' : '#3ee6ff';
-        ctx.fillStyle = '#141921';
-        ctx.fillRect(x - 4, y - 9, 8, 18);
-        ctx.fillStyle = body;
-        ctx.fillRect(x - 3, y - 6, 6, 13);
-        ctx.fillStyle = tip;
-        ctx.fillRect(x - 2, y - 9, 4, 4);
-        // Tail fins
-        ctx.fillStyle = '#5c6e82';
-        ctx.fillRect(x - 5, y + 3, 10, 4);
-        // Exhaust flame
-        ctx.fillStyle = '#ff6622';
-        ctx.fillRect(x - 2, y + 8, 4, 6);
-        ctx.fillStyle = '#fff5b8';
-        ctx.fillRect(x - 1, y + 8, 2, 3);
+      if (spr) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const gx = pk.x * S;
+        const gy = pk.y * S;
+        const g = ctx.createRadialGradient(gx, gy, 2, gx, gy, 22);
+        g.addColorStop(0, pk.kind === 'cash' ? 'rgba(255,210,80,0.45)' : pk.kind === 'hull' ? 'rgba(67,240,125,0.45)' : 'rgba(62,230,255,0.5)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(gx - 22, gy - 22, 44, 44);
+        ctx.restore();
+        ctx.drawImage(spr, Math.round(gx - spr.width / 2), Math.round(gy - spr.height / 2));
       }
     }
 
-    // 8) Airborne 2x enemies & air bosses
+    // 6) Hyperrealistic Additive Multi-Core Laser / Deathray Beams + Origin Flares
+    if (this.beams.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const bm of this.beams) {
+        const x1 = bm.x1 * S;
+        const y1 = bm.y1 * S;
+        const x2 = bm.x2 * S;
+        const y2 = bm.y2 * S;
+
+        // Wide volumetric outer glow sheath
+        ctx.strokeStyle = bm.color;
+        ctx.globalAlpha = 0.34;
+        ctx.lineWidth = bm.width * S + 14;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Main intense energy beam
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = bm.width * S + 2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Incandescent white-hot inner filament
+        ctx.strokeStyle = bm.core;
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = Math.max(2.5, bm.width * S - 5);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Blazing radial muzzle flare at beam origin
+        const fg = ctx.createRadialGradient(x1, y1, 2, x1, y1, bm.width * S + 16);
+        fg.addColorStop(0, '#ffffff');
+        fg.addColorStop(0.4, bm.color);
+        fg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(x1, y1, bm.width * S + 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 7) Hyperrealistic Weapon Fire Projectiles (Rotated Missiles, Glowing Tracers, Volumetric Plasma)
+    this._renderPlayerBullets(ctx, S);
+
+    // 8) Airborne HD enemies & air bosses
     for (const e of this.enemies) {
       if (e.layer !== 'air') continue;
       this._drawEnemy(ctx, e, S);
     }
 
-    // 9) 2x Raptor Player Ship
+    // 9) HD Hero Raptor Ship + Mach-Diamond Afterburners + Muzzle Flashes
     if (this.player && this.state !== 'dead_delay') {
       this._drawPlayer(ctx, this.player, S);
     }
 
-    // 10) 2x Enemy Projectiles (crisp glowing plasma orbs with dark rim for clarity)
+    // 9.5) Additive Wing Muzzle Flashes
+    if (this.muzzleFlashes.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const mf of this.muzzleFlashes) {
+        const a = clamp(mf.life / mf.maxLife, 0, 1);
+        const mx = mf.x * S;
+        const my = mf.y * S;
+        const mr = mf.r * S * (0.7 + a * 0.5);
+        const g = ctx.createRadialGradient(mx, my, 1, mx, my, mr);
+        g.addColorStop(0, `rgba(255,255,255,${a})`);
+        g.addColorStop(0.45, mf.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = a;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 10) Hyperrealistic Molten Enemy Projectiles (high contrast rim + glowing additive core)
     for (const b of this.enemyBullets) {
-      const x = Math.round(b.x * S);
-      const y = Math.round(b.y * S);
-      ctx.fillStyle = 'rgba(0,0,0,0.65)';
-      ctx.fillRect(x - 6, y - 6, 12, 12);
-      ctx.fillStyle = b.color;
-      ctx.fillRect(x - 5, y - 5, 10, 10);
-      ctx.fillStyle = '#fff5d6';
-      ctx.fillRect(x - 2, y - 2, 4, 4);
+      const x = b.x * S;
+      const y = b.y * S;
+      const r = (b.r + 2.4) * S;
+      // Dark contrast rim so bullets read crisply over bright concrete or sand
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+      // Glowing molten radial orb
+      const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, b.color);
+      g.addColorStop(0.75, b.color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // 11) Mega Bomb shockwave ring
+    // 11) Mega Bomb Volumetric Shockwave Ring
     if (this.bombWave) {
-      ctx.strokeStyle = 'rgba(255, 224, 120, 0.92)';
-      ctx.lineWidth = 10;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const bx = this.bombWave.x * S;
+      const by = this.bombWave.y * S;
+      const br = this.bombWave.r * S;
+      ctx.strokeStyle = 'rgba(255, 160, 50, 0.55)';
+      ctx.lineWidth = 24;
       ctx.beginPath();
-      ctx.arc(this.bombWave.x * S, this.bombWave.y * S, this.bombWave.r * S, 0, Math.PI * 2);
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255, 245, 210, 0.95)';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(this.bombWave.x * S, this.bombWave.y * S, this.bombWave.r * S, 0, Math.PI * 2);
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
 
-    // 12) 7-Frame Animated 2x Pixel Fireball Explosions
-    const exFrames = this.sprites.explosions;
-    for (const ex of this.explosions) {
-      const idx = Math.min(exFrames.length - 1, Math.floor((ex.age / ex.dur) * exFrames.length));
-      const spr = exFrames[idx];
-      const dw = Math.round(spr.width * ex.scale);
-      const dh = Math.round(spr.height * ex.scale);
-      ctx.drawImage(spr, Math.round(ex.x * S - dw / 2), Math.round(ex.y * S - dh / 2), dw, dh);
-    }
+    // 12) Volumetric Smoke, Sparks & Roaring Fireball Explosions
+    this._renderSmokeParticles(ctx, S);
+    this._renderVolumetricExplosions(ctx, S);
+    this._renderSparkParticles(ctx, S);
 
-    // 13) Debris sparks & smoke particles
-    for (const pt of this.particles) {
-      ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
-      ctx.fillStyle = pt.color;
-      const sz = Math.round(pt.size * S);
-      ctx.fillRect(Math.round(pt.x * S - sz / 2), Math.round(pt.y * S - sz / 2), sz, sz);
-    }
-    ctx.globalAlpha = 1;
-
-    // 14) 2x Crisp Cash & Repair Popups
+    // 13) Crisp Cash & Repair Popups
     ctx.font = 'bold 15px Consolas, monospace';
     ctx.textAlign = 'center';
     for (const pp of this.popups) {
@@ -1474,10 +1530,226 @@ export class RaptorGame {
 
     // Screen flash (Mega Bomb / Boss kill)
     if (this.flashAlpha > 0.01) {
-      ctx.fillStyle = `rgba(255, 245, 210, ${this.flashAlpha})`;
+      ctx.fillStyle = `rgba(255, 245, 215, ${this.flashAlpha})`;
       ctx.fillRect(0, 0, W, H);
     }
 
+    ctx.restore();
+  }
+
+  _renderPlayerBullets(ctx, S) {
+    for (const b of this.playerBullets) {
+      const x = b.x * S;
+      const y = b.y * S;
+      const ang = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+
+      if (b.kind === 'mg' || b.kind === 'minigun') {
+        // High-velocity incandescent tracer streak with additive bloom
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createLinearGradient(0, -14, 0, 16);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.28, '#ffd25a');
+        g.addColorStop(0.65, 'rgba(255, 110, 20, 0.85)');
+        g.addColorStop(1, 'rgba(255, 60, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-3.5, -14, 7, 30);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-1.2, -13, 2.4, 14);
+      } else if (b.kind === 'plasma') {
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(0, -4, 1, 0, 0, 15);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.32, '#5ef2ff');
+        g.addColorStop(0.68, 'rgba(20, 130, 255, 0.65)');
+        g.addColorStop(1, 'rgba(0, 80, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 11, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, -3, 2.5, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (b.kind === 'pulse') {
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.35, '#5eff9c');
+        g.addColorStop(0.75, 'rgba(24, 210, 96, 0.55)');
+        g.addColorStop(1, 'rgba(0, 150, 60, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e8fff0';
+        ctx.beginPath();
+        ctx.ellipse(0, -2, 4, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (b.kind === 'emp') {
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.4, '#3ee6ff');
+        g.addColorStop(1, 'rgba(20, 120, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        // Crackling lightning ring
+        ctx.strokeStyle = '#ccfaff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Hyperrealistic Shaded Metallic Missiles & Rockets rotating cleanly with velocity!
+        const isA2G = b.kind === 'a2g';
+        const isDumb = b.kind === 'dumbfire';
+        const bodyGrad = ctx.createLinearGradient(-4, 0, 4, 0);
+        if (isA2G) {
+          bodyGrad.addColorStop(0, '#cbdba8');
+          bodyGrad.addColorStop(0.5, '#7a8c5a');
+          bodyGrad.addColorStop(1, '#3d472d');
+        } else if (isDumb) {
+          bodyGrad.addColorStop(0, '#ff8e7a');
+          bodyGrad.addColorStop(0.5, '#c93c2e');
+          bodyGrad.addColorStop(1, '#631a12');
+        } else {
+          bodyGrad.addColorStop(0, '#ffffff');
+          bodyGrad.addColorStop(0.5, '#b6c6d6');
+          bodyGrad.addColorStop(1, '#58697a');
+        }
+        // Stabilizer fins
+        ctx.fillStyle = '#384654';
+        ctx.fillRect(-6, 4, 12, 5);
+        // Missile body
+        ctx.fillStyle = bodyGrad;
+        ctx.fillRect(-3.2, -8, 6.4, 17);
+        // Pointed warhead nose cone
+        ctx.fillStyle = isA2G ? '#ffb636' : isDumb ? '#fff099' : '#e83f35';
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(3.4, -7);
+        ctx.lineTo(-3.4, -7);
+        ctx.closePath();
+        ctx.fill();
+        // Blazing rocket motor exhaust plume
+        ctx.globalCompositeOperation = 'lighter';
+        const flameLen = 10 + Math.random() * 8;
+        const fg = ctx.createLinearGradient(0, 9, 0, 9 + flameLen);
+        fg.addColorStop(0, '#ffffff');
+        fg.addColorStop(0.35, '#ffbe3b');
+        fg.addColorStop(0.75, 'rgba(255, 72, 16, 0.85)');
+        fg.addColorStop(1, 'rgba(255, 40, 0, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.moveTo(-3.2, 9);
+        ctx.lineTo(3.2, 9);
+        ctx.lineTo(0, 9 + flameLen);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  _renderSmokeParticles(ctx, S) {
+    for (const pt of this.particles) {
+      if (!pt.smoke) continue;
+      const t = clamp(pt.life / pt.maxLife, 0, 1);
+      const r = pt.size * S * (1.55 - t * 0.55);
+      const px0 = pt.x * S;
+      const py0 = pt.y * S;
+      const g = ctx.createRadialGradient(px0, py0, 0, px0, py0, r);
+      g.addColorStop(0, pt.color === '#1b1d21' ? `rgba(28,30,35,${t * 0.52})` : `rgba(215,222,230,${t * 0.42})`);
+      g.addColorStop(1, 'rgba(20,22,26,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px0, py0, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _renderSparkParticles(ctx, S) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const pt of this.particles) {
+      if (pt.smoke) continue;
+      const t = clamp(pt.life / pt.maxLife, 0, 1);
+      const x = pt.x * S;
+      const y = pt.y * S;
+      ctx.globalAlpha = t;
+      ctx.strokeStyle = pt.color;
+      ctx.lineWidth = Math.max(1.5, pt.size * S * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - pt.vx * 0.032 * S, y - pt.vy * 0.032 * S);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _renderVolumetricExplosions(ctx, S) {
+    if (!this.explosions.length) return;
+    ctx.save();
+    for (const ex of this.explosions) {
+      const p = clamp(ex.age / ex.dur, 0, 1);
+      const cx = ex.x * S;
+      const cy = ex.y * S;
+
+      // 1) Expanding shockwave light ring in early blast
+      if (p < 0.45) {
+        const ringT = p / 0.45;
+        const rr = (14 + ringT * 52) * ex.scale * S * 0.55;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = `rgba(255, 210, 120, ${(1 - ringT) * 0.65})`;
+        ctx.lineWidth = Math.max(2, (1 - ringT) * 7);
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2) Billowing volumetric fireballs (additive hot core fading to ember smoke)
+      for (const pf of ex.puffs) {
+        const localT = clamp((ex.age - pf.delay) / Math.max(0.05, ex.dur - pf.delay), 0, 1);
+        if (localT <= 0) continue;
+        const px0 = cx + (pf.ox + pf.vx * localT * 0.4) * S;
+        const py0 = cy + (pf.oy + pf.vy * localT * 0.4) * S;
+        const pr = pf.r * S * (0.45 + Math.sin(localT * Math.PI * 0.75) * 0.85);
+
+        if (localT < 0.65) {
+          ctx.globalCompositeOperation = 'lighter';
+          const heat = 1 - localT / 0.65;
+          const g = ctx.createRadialGradient(px0, py0, 0, px0, py0, pr);
+          g.addColorStop(0, `rgba(255, 255, 235, ${heat * 0.95})`);
+          g.addColorStop(0.32, `rgba(255, 185, 55, ${heat * 0.9})`);
+          g.addColorStop(0.68, `rgba(225, 68, 18, ${heat * 0.72})`);
+          g.addColorStop(1, 'rgba(80, 15, 5, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px0, py0, pr, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          const fade = 1 - (localT - 0.65) / 0.35;
+          const g = ctx.createRadialGradient(px0, py0, 0, px0, py0, pr * 1.1);
+          g.addColorStop(0, `rgba(70, 38, 28, ${fade * 0.55})`);
+          g.addColorStop(0.6, `rgba(32, 30, 34, ${fade * 0.45})`);
+          g.addColorStop(1, 'rgba(20, 20, 24, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px0, py0, pr * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
     ctx.restore();
   }
 
@@ -1486,15 +1758,29 @@ export class RaptorGame {
     const ex = Math.round(e.x * S);
     const ey = Math.round(e.y * S);
     if (spr) {
+      // Ground units cast a crisp subtle ambient contact shadow onto the photoreal terrain
+      if (e.layer === 'ground' && this.sprites.enemyShadows[e.id]) {
+        const sh = this.sprites.enemyShadows[e.id];
+        ctx.drawImage(sh, Math.round(ex - sh.width / 2 + 5), Math.round(ey - sh.height / 2 + 7));
+      }
       ctx.drawImage(spr, Math.round(ex - spr.width / 2), Math.round(ey - spr.height / 2));
     }
-    // EMP stun crackle visual
+    // Crackling electric EMP stun arcs
     if (e.stunTimer > 0) {
-      ctx.strokeStyle = '#3ee6ff';
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = '#6ef5ff';
       ctx.lineWidth = 2;
-      ctx.strokeRect(Math.round(ex - (e.w * S) / 2), Math.round(ey - (e.h * S) / 2), e.w * S, e.h * S);
+      ctx.beginPath();
+      const hw = (e.w * S) * 0.48;
+      const hh = (e.h * S) * 0.48;
+      ctx.moveTo(ex - hw, ey + rand(-hh, hh));
+      ctx.lineTo(ex + rand(-hw * 0.4, hw * 0.4), ey + rand(-hh * 0.5, hh * 0.5));
+      ctx.lineTo(ex + hw, ey + rand(-hh, hh));
+      ctx.stroke();
+      ctx.restore();
     }
-    // Boss turrets (36x36 native 2x)
+    // HD Boss turrets
     if (e.isBoss && e.turrets) {
       for (const t of e.turrets) {
         const tspr = t.dead ? this.sprites.bossTurretDead : this.sprites.bossTurret;
@@ -1502,8 +1788,13 @@ export class RaptorGame {
         const ty = Math.round((e.y + t.oy) * S);
         ctx.drawImage(tspr, Math.round(tx - tspr.width / 2), Math.round(ty - tspr.height / 2));
         if (!t.dead && t.flash > 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.82)';
-          ctx.fillRect(tx - 12, ty - 12, 24, 24);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
     }
@@ -1516,16 +1807,27 @@ export class RaptorGame {
     const x = Math.round(px0 - spr.width / 2);
     const y = Math.round(py0 - spr.height / 2);
 
-    // 2x Multi-layered animated twin afterburner flames
-    const flameH = 10 + (Math.floor(p.thrusterAnim) % 3) * 5;
-    for (const ox of [-5, 1]) {
-      ctx.fillStyle = '#ff4a1c';
-      ctx.fillRect(px0 + ox, py0 + 27, 4, flameH + 4);
-      ctx.fillStyle = '#ffae36';
-      ctx.fillRect(px0 + ox + 1, py0 + 27, 2, flameH);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(px0 + ox + 1, py0 + 27, 2, Math.max(4, flameH - 6));
+    // Hyperrealistic supersonic Mach-diamond twin afterburner cones!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const flameLen = 22 + (Math.floor(p.thrusterAnim) % 3) * 6 + rand(-2, 3);
+    const nozzleY = py0 + Math.round(spr.height * 0.43);
+    for (const ox of [-6, 6]) {
+      const nx = px0 + ox;
+      const g = ctx.createLinearGradient(nx, nozzleY, nx, nozzleY + flameLen);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.25, '#7ef5ff');
+      g.addColorStop(0.6, 'rgba(255, 130, 35, 0.85)');
+      g.addColorStop(1, 'rgba(255, 50, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(nx - 4.5, nozzleY);
+      ctx.lineTo(nx + 4.5, nozzleY);
+      ctx.lineTo(nx, nozzleY + flameLen);
+      ctx.closePath();
+      ctx.fill();
     }
+    ctx.restore();
 
     if (p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0 && p.shieldHitFlash <= 0) {
       ctx.globalAlpha = 0.65;
@@ -1534,22 +1836,32 @@ export class RaptorGame {
     ctx.globalAlpha = 1;
 
     if (p.hitFlash > 0) {
-      ctx.fillStyle = 'rgba(255, 80, 50, 0.55)';
-      ctx.fillRect(x + 8, y + 8, spr.width - 16, spr.height - 16);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createRadialGradient(px0, py0, 4, px0, py0, 36);
+      hg.addColorStop(0, 'rgba(255, 120, 60, 0.75)');
+      hg.addColorStop(1, 'rgba(255, 40, 10, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(px0, py0, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // 2x Shimmering Phase Shield aura
+    // Holographic glowing Phase Shield energy bubble
     if (p.shields > 0 || p.shieldHitFlash > 0) {
-      ctx.strokeStyle = p.shieldHitFlash > 0 ? '#ffffff' : 'rgba(62, 230, 255, 0.55)';
-      ctx.lineWidth = p.shieldHitFlash > 0 ? 4 : 2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const sg = ctx.createRadialGradient(px0, py0, 26, px0, py0, 48);
+      sg.addColorStop(0, 'rgba(62, 230, 255, 0)');
+      sg.addColorStop(0.75, p.shieldHitFlash > 0 ? 'rgba(255,255,255,0.55)' : 'rgba(62, 230, 255, 0.28)');
+      sg.addColorStop(0.92, p.shieldHitFlash > 0 ? 'rgba(255,255,255,0.9)' : 'rgba(140, 245, 255, 0.55)');
+      sg.addColorStop(1, 'rgba(62, 230, 255, 0)');
+      ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.ellipse(px0, py0, 35, 39, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(180, 252, 255, 0.25)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(px0, py0, 31, 35, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.ellipse(px0, py0, 44, 48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
   }
 }

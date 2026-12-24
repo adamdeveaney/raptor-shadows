@@ -1,5 +1,9 @@
-// 2x Super-VGA High-Detail Pixel-Art Sprite, Tile, Explosion, Icon & UI Texture Synthesizer
-// Native 2x pixel density (logical 540x960 canvas = 2x original 270x480 / 2x 1994 VGA detail)
+// 2x Super-VGA + Hyperrealistic HD Sprite Atlas Loader, Icons & UI Texture Synthesizer
+// Loads assets/sprites_hd.png (29 hyperrealistic transparent VFX models) seamlessly over instant fallbacks
+
+import { HD_ATLAS_RECTS } from './atlas_data.js';
+
+const HD_ATLAS_URL = new URL('../assets/sprites_hd.png?v=6', import.meta.url).href;
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -1204,9 +1208,69 @@ function buildUiTextures() {
   };
 }
 
-export function createSpriteBank(enemyIds, itemIds) {
+function makeSoftShadow(src) {
+  const pad = 8;
+  const c = makeCanvas(src.width + pad * 2, src.height + pad * 2);
+  const ctx = c.getContext('2d');
+  ctx.filter = 'blur(3px)';
+  ctx.drawImage(src, pad, pad);
+  ctx.filter = 'none';
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+  ctx.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+function makeBankedRaptor(heroCanvas, bank) {
+  // Smooth realistic 3D horizontal foreshortening & metallic wing shading for banking (-2..+2)
+  const targetH = 90;
+  const scale = targetH / heroCanvas.height;
+  const baseW = Math.round(heroCanvas.width * scale);
+  const compress = 1 - Math.abs(bank) * 0.11;
+  const w = Math.max(24, Math.round(baseW * compress));
+  const h = targetH;
+  const c = makeCanvas(w, h);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(heroCanvas, 0, 0, w, h);
+
+  // Subtle directional sunlight banking sheen on the raised wing
+  if (bank !== 0) {
+    ctx.globalCompositeOperation = 'source-atop';
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    if (bank < 0) {
+      grad.addColorStop(0, 'rgba(0,0,0,0.22)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.16)');
+    } else {
+      grad.addColorStop(0, 'rgba(255,255,255,0.16)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.22)');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+  return c;
+}
+
+function makeDeadTurret(src) {
+  const c = makeCanvas(src.width, src.height);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(src, 0, 0);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = 'rgba(18, 12, 10, 0.78)';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.globalCompositeOperation = 'source-over';
+  pixelCircle(ctx, Math.floor(c.width / 2), Math.floor(c.height / 2), 6, 'rgba(255, 90, 20, 0.45)');
+  return c;
+}
+
+export function createSpriteBank(enemyIds, itemIds, onHdLoaded) {
   const bank = {
     scale: 2, // Native 2x pixel density
+    hdReady: false,
+    heroHiRes: null,
     player: {},
     playerShadow: {},
     enemies: {},
@@ -1246,6 +1310,56 @@ export function createSpriteBank(enemyIds, itemIds) {
   for (const id of itemIds) {
     bank.icons[id] = buildWeaponIcon(id);
   }
+
+  // Load hyperrealistic HD sprite atlas asynchronously and upgrade all sprites seamlessly!
+  const atlasImg = new Image();
+  const unpackAtlas = () => {
+    if (!atlasImg.naturalWidth || bank.hdReady) return;
+    const slice = (name) => {
+      const r = HD_ATLAS_RECTS[name];
+      if (!r) return null;
+      const c = makeCanvas(r.w, r.h);
+      const ctx = c.getContext('2d');
+      ctx.drawImage(atlasImg, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+      return c;
+    };
+
+    const hero = slice('hero_raptor');
+    if (hero) {
+      bank.heroHiRes = hero;
+      for (let b = -2; b <= 2; b++) {
+        const frame = makeBankedRaptor(hero, b);
+        bank.player[b] = frame;
+        bank.playerShadow[b] = makeSoftShadow(frame);
+      }
+    }
+
+    for (const id of enemyIds) {
+      const hd = slice(id);
+      if (hd) {
+        bank.enemies[id] = hd;
+        bank.enemyShadows[id] = makeSoftShadow(hd);
+        bank.enemyFlashes[id] = makeFlash(hd);
+      }
+    }
+
+    const hdTurret = slice('boss_turret');
+    if (hdTurret) {
+      bank.bossTurret = hdTurret;
+      bank.bossTurretDead = makeDeadTurret(hdTurret);
+    }
+
+    const hdCrater = slice('crater');
+    if (hdCrater) bank.crater = hdCrater;
+
+    bank.hdReady = true;
+    onHdLoaded?.();
+  };
+
+  atlasImg.onload = unpackAtlas;
+  atlasImg.decoding = 'async';
+  atlasImg.src = HD_ATLAS_URL;
+  if (atlasImg.complete && atlasImg.naturalWidth > 0) unpackAtlas();
 
   return bank;
 }

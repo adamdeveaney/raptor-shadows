@@ -243,82 +243,114 @@ export class GameUI {
     });
   }
 
+  refreshShipPreviews(profile) {
+    this._renderTitleShip();
+    if (!this.el.screenHangar.classList.contains('hidden')) {
+      this._renderHangarShip(profile);
+    }
+  }
+
   _renderTitleShip() {
     const c = this.el.titleShipCanvas;
     const ctx = c.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, c.width, c.height);
 
-    // Draw detailed pixel-art tactical launch pad ring behind Raptor
-    ctx.fillStyle = '#0a121f';
+    // Tactical launch radar display behind Raptor
+    ctx.fillStyle = '#09111d';
     ctx.fillRect(0, 0, c.width, c.height);
-    // Subtle radar grid
     ctx.fillStyle = 'rgba(62, 230, 255, 0.1)';
     for (let i = 16; i < c.width; i += 16) {
       ctx.fillRect(i, 0, 1, c.height);
       ctx.fillRect(0, i, c.width, 1);
     }
-    // Corner brackets
     ctx.fillStyle = '#3ee6ff';
     ctx.fillRect(4, 4, 14, 2); ctx.fillRect(4, 4, 2, 14);
     ctx.fillRect(c.width - 18, 4, 14, 2); ctx.fillRect(c.width - 6, 4, 2, 14);
     ctx.fillRect(4, c.height - 6, 14, 2); ctx.fillRect(4, c.height - 18, 2, 14);
     ctx.fillRect(c.width - 18, c.height - 6, 14, 2); ctx.fillRect(c.width - 6, c.height - 18, 2, 14);
 
-    // Drop shadow + afterburner plumes + 2x Raptor jet (scaled 2x cleanly to 128x144!)
-    const ship = this.sprites.player[0];
-    const sh = this.sprites.playerShadow[0];
-    const dw = ship.width * 2;
-    const dh = ship.height * 2;
+    // Draw hyperrealistic HD Hero Raptor (or fallback) smoothly with Mach-diamond afterburners
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const ship = this.sprites.heroHiRes || this.sprites.player[0];
+    const scale = 132 / ship.height;
+    const dw = Math.round(ship.width * scale);
+    const dh = Math.round(ship.height * scale);
     const ox = Math.round((c.width - dw) / 2);
-    const oy = Math.round((c.height - dh) / 2) - 2;
-    ctx.drawImage(sh, ox + 10, oy + 12, dw, dh);
-    // Twin afterburners
-    ctx.fillStyle = '#ff5522';
-    ctx.fillRect(c.width / 2 - 11, oy + 124, 8, 20);
-    ctx.fillRect(c.width / 2 + 3, oy + 124, 8, 20);
-    ctx.fillStyle = '#ffdd66';
-    ctx.fillRect(c.width / 2 - 9, oy + 124, 4, 14);
-    ctx.fillRect(c.width / 2 + 5, oy + 124, 4, 14);
+    const oy = Math.round((c.height - dh) / 2) - 4;
+
+    // Glowing twin afterburners
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const bx of [-8, 8]) {
+      const gx = c.width / 2 + bx;
+      const gy = oy + Math.round(dh * 0.87);
+      const g = ctx.createLinearGradient(gx, gy, gx, gy + 26);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.3, '#6ef2ff');
+      g.addColorStop(0.7, 'rgba(255, 110, 30, 0.85)');
+      g.addColorStop(1, 'rgba(255, 50, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(gx - 5, gy);
+      ctx.lineTo(gx + 5, gy);
+      ctx.lineTo(gx, gy + 26);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
     ctx.drawImage(ship, ox, oy, dw, dh);
   }
 
   _renderHangarShip(profile) {
     const c = this.el.hangarShipCanvas;
     const ctx = c.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, c.width, c.height);
 
-    // Detailed 2x Hangar Launch Bay floor with hazard stripes & riveted plates
+    // Detailed Hangar Launch Bay floor with hazard stripes & riveted plates
     if (this.sprites.ui?.hangarBayCanvas) {
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(this.sprites.ui.hangarBayCanvas, 0, 0, c.width, c.height);
     }
 
-    const ship = this.sprites.player[0];
-    const sh = this.sprites.playerShadow[0];
-    const ox = Math.round((c.width - ship.width) / 2);
-    const oy = Math.round((c.height - ship.height) / 2);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const ship = this.sprites.heroHiRes || this.sprites.player[0];
+    const scale = 104 / ship.height;
+    const dw = Math.round(ship.width * scale);
+    const dh = Math.round(ship.height * scale);
+    const ox = Math.round((c.width - dw) / 2);
+    const oy = Math.round((c.height - dh) / 2);
 
-    ctx.drawImage(sh, ox + 8, oy + 10);
-    ctx.drawImage(ship, ox, oy);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 6;
+    ctx.shadowOffsetY = 8;
+    ctx.drawImage(ship, ox, oy, dw, dh);
+    ctx.restore();
 
-    // Visual upgrade indicators mounted on the 2x Raptor bay
+    // Visual upgrade indicators mounted on the Raptor bay
     if (profile.shields > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = 'rgba(62,230,255,0.75)';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(c.width / 2, c.height / 2, 38, 40, 0, 0, Math.PI * 2);
+      ctx.ellipse(c.width / 2, c.height / 2, 46, 54, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
     if (profile.ownedPrimary.includes('plasma_cannon')) {
       ctx.fillStyle = '#3ee6ff';
-      ctx.fillRect(ox + 12, oy + 28, 5, 10);
-      ctx.fillRect(ox + ship.width - 17, oy + 28, 5, 10);
+      ctx.fillRect(ox + Math.round(dw * 0.2), oy + Math.round(dh * 0.48), 5, 10);
+      ctx.fillRect(ox + Math.round(dw * 0.8) - 5, oy + Math.round(dh * 0.48), 5, 10);
     }
     if (profile.ownedPrimary.includes('micro_missiles')) {
       ctx.fillStyle = '#ff5c42';
-      ctx.fillRect(ox + 5, oy + 36, 5, 10);
-      ctx.fillRect(ox + ship.width - 10, oy + 36, 5, 10);
+      ctx.fillRect(ox + Math.round(dw * 0.08), oy + Math.round(dh * 0.56), 5, 10);
+      ctx.fillRect(ox + Math.round(dw * 0.92) - 5, oy + Math.round(dh * 0.56), 5, 10);
     }
   }
 
