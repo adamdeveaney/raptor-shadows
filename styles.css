@@ -71,7 +71,7 @@ html, body {
   display: none !important;
 }
 
-/* === 1994 2x CHISELED METALLIC PIXEL PANELS === */
+/* === HYPERREALISTIC MACHINED TITANIUM ARMOR PANELS === */
 .hud-top,
 .panel-box,
 .hangar-ship-strip,
@@ -79,11 +79,11 @@ html, body {
 .debrief-box,
 .modal-box,
 .wave-detail,
-.sector-desc {
-  background-image: var(--ui-metal-tex);
+.sector-desc,
+.combat-btn {
+  background-image: url('./assets/ui_metal.jpg?v=7');
   background-repeat: repeat;
-  background-size: 64px 64px;
-  image-rendering: pixelated;
+  background-size: 160px 160px;
 }
 
 /* OVERLAYS & COCKPIT HUD */
@@ -206,9 +206,10 @@ html, body {
 
 .cash-readout {
   font-size: 13px;
-  font-weight: 800;
-  color: var(--amber-hot);
-  text-shadow: 0 0 6px rgba(255, 182, 54, 0.45);
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #ff9c24;
+  text-shadow: 0 1px 0 #260d00, 0 0 8px rgba(255, 136, 20, 0.7);
 }
 
 .wave-readout {
@@ -331,14 +332,13 @@ html, body {
 
 .combat-btn {
   pointer-events: auto;
-  min-width: 98px;
-  padding: 6px 8px;
-  background-image: var(--ui-metal-tex);
-  background-color: rgba(20, 32, 48, 0.92);
-  border-top: 2px solid #7fa0c7;
-  border-left: 2px solid #6380a3;
-  border-right: 2px solid #0e1621;
-  border-bottom: 2px solid #080d14;
+  min-width: 96px;
+  padding: 5px 7px;
+  background-color: rgba(18, 26, 38, 0.94);
+  border-top: 2px solid #8aa6c7;
+  border-left: 2px solid #6b84a3;
+  border-right: 2px solid #0b111a;
+  border-bottom: 2px solid #060a10;
   color: var(--text);
   font-family: var(--font-mono);
   display: flex;
@@ -346,12 +346,12 @@ html, body {
   align-items: center;
   gap: 3px;
   cursor: pointer;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .combat-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.75);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
 .combat-btn-tag {
@@ -363,8 +363,10 @@ html, body {
 }
 
 .hud-w-icon {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
+  display: block;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
 }
 
 .combat-btn-val {
@@ -406,7 +408,7 @@ html, body {
   display: block;
 }
 
-/* FULL SCREEN PANELS (TITLE / HANGAR / DEBRIEF) */
+/* FULL SCREEN PANELS (TITLE / HANGAR / DEBRIEF) — HYPERREAL STARFIGHTER HANGAR BULKHEAD */
 .screen-panel {
   position: absolute;
   inset: 0;
@@ -414,8 +416,8 @@ html, body {
   flex-direction: column;
   padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
   background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #0c1421 0%, #08101c 50%, #050911 100%);
+    linear-gradient(180deg, rgba(6, 10, 18, 0.62) 0%, rgba(6, 10, 18, 0.76) 55%, rgba(4, 7, 13, 0.88) 100%),
+    url('./assets/ui_title_bg.jpg?v=7') center / cover no-repeat;
   overflow: hidden;
 }
 
@@ -466,13 +468,13 @@ html, body {
 }
 
 .title-preview {
-  width: 148px;
-  height: 148px;
-  border-top: 2px solid #597699;
-  border-left: 2px solid #486282;
-  border-right: 2px solid #0e1621;
-  border-bottom: 2px solid #080d14;
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.75);
+  width: 196px;
+  height: 147px;
+  border-top: 2px solid #8ca8c9;
+  border-left: 2px solid #6b85a6;
+  border-right: 2px solid #0b111a;
+  border-bottom: 2px solid #060a10;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(62, 230, 255, 0.25);
 }
 
 .panel-box {
@@ -660,12 +662,13 @@ html, body {
 }
 
 .small-preview {
-  width: 96px;
-  height: 78px;
+  width: 108px;
+  height: 81px;
   border-top: 2px solid #070c14;
   border-left: 2px solid #070c14;
-  border-right: 2px solid #4b678a;
-  border-bottom: 2px solid #4b678a;
+  border-right: 2px solid #6683a6;
+  border-bottom: 2px solid #6683a6;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.75);
   flex-shrink: 0;
 }
 
@@ -900,13 +903,14 @@ html, body {
 }
 
 .shop-icon-wrap {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   background: #060b12;
   border-top: 2px solid #04070c;
   border-left: 2px solid #04070c;
-  border-right: 2px solid #4e6b8f;
-  border-bottom: 2px solid #4e6b8f;
+  border-right: 2px solid #5a789c;
+  border-bottom: 2px solid #5a789c;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -914,8 +918,9 @@ html, body {
 }
 
 .shop-pixel-icon {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
+  display: block;
 }
 
 .shop-info {

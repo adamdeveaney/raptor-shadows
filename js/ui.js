@@ -54,6 +54,7 @@ export class GameUI {
       hudWeaponIcon: document.getElementById('hud-weapon-icon'),
       hudWeaponName: document.getElementById('hud-weapon-name'),
       btnMegaBomb: document.getElementById('btn-mega-bomb'),
+      hudBombIcon: document.getElementById('hud-bomb-icon'),
       hudBombCount: document.getElementById('hud-bomb-count'),
       btnMute: document.getElementById('btn-mute'),
       btnPause: document.getElementById('btn-pause'),
@@ -245,89 +246,106 @@ export class GameUI {
 
   refreshShipPreviews(profile) {
     this._renderTitleShip();
+    this._renderHudBombIcon();
     if (!this.el.screenHangar.classList.contains('hidden')) {
-      this._renderHangarShip(profile);
+      this.renderHangar(profile);
     }
+  }
+
+  _renderHudBombIcon() {
+    const c = this.el.hudBombIcon;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, c.width, c.height);
+    const ic = this.sprites.icons.bomb_emblem || this.sprites.icons.mega_bomb;
+    if (ic) ctx.drawImage(ic, 0, 0, c.width, c.height);
   }
 
   _renderTitleShip() {
     const c = this.el.titleShipCanvas;
     const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, c.width, c.height);
-
-    // Tactical launch radar display behind Raptor
-    ctx.fillStyle = '#09111d';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(62, 230, 255, 0.1)';
-    for (let i = 16; i < c.width; i += 16) {
-      ctx.fillRect(i, 0, 1, c.height);
-      ctx.fillRect(0, i, c.width, 1);
-    }
-    ctx.fillStyle = '#3ee6ff';
-    ctx.fillRect(4, 4, 14, 2); ctx.fillRect(4, 4, 2, 14);
-    ctx.fillRect(c.width - 18, 4, 14, 2); ctx.fillRect(c.width - 6, 4, 2, 14);
-    ctx.fillRect(4, c.height - 6, 14, 2); ctx.fillRect(4, c.height - 18, 2, 14);
-    ctx.fillRect(c.width - 18, c.height - 6, 14, 2); ctx.fillRect(c.width - 6, c.height - 18, 2, 14);
-
-    // Draw hyperrealistic HD Hero Raptor (or fallback) smoothly with Mach-diamond afterburners
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, c.width, c.height);
+
+    // Photorealistic overhead Hangar Launch Turntable deck behind Raptor!
+    if (this.sprites.ui?.hangarBayCanvas) {
+      ctx.drawImage(this.sprites.ui.hangarBayCanvas, 0, 0, c.width, c.height);
+    } else {
+      ctx.fillStyle = '#09111d';
+      ctx.fillRect(0, 0, c.width, c.height);
+    }
+
+    // Subtle dark tactical vignette + cyan corner HUD brackets
+    ctx.fillStyle = '#3ee6ff';
+    ctx.fillRect(5, 5, 14, 2); ctx.fillRect(5, 5, 2, 14);
+    ctx.fillRect(c.width - 19, 5, 14, 2); ctx.fillRect(c.width - 7, 5, 2, 14);
+    ctx.fillRect(5, c.height - 7, 14, 2); ctx.fillRect(5, c.height - 19, 2, 14);
+    ctx.fillRect(c.width - 19, c.height - 7, 14, 2); ctx.fillRect(c.width - 7, c.height - 19, 2, 14);
+
+    // Draw hyperrealistic HD Hero Raptor smoothly centered on the turntable with soft shadow & afterburners
     const ship = this.sprites.heroHiRes || this.sprites.player[0];
-    const scale = 132 / ship.height;
+    const scale = 122 / ship.height;
     const dw = Math.round(ship.width * scale);
     const dh = Math.round(ship.height * scale);
     const ox = Math.round((c.width - dw) / 2);
     const oy = Math.round((c.height - dh) / 2) - 4;
 
-    // Glowing twin afterburners
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (const bx of [-8, 8]) {
+    for (const bx of [-7, 7]) {
       const gx = c.width / 2 + bx;
       const gy = oy + Math.round(dh * 0.87);
-      const g = ctx.createLinearGradient(gx, gy, gx, gy + 26);
+      const g = ctx.createLinearGradient(gx, gy, gx, gy + 24);
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.3, '#6ef2ff');
       g.addColorStop(0.7, 'rgba(255, 110, 30, 0.85)');
       g.addColorStop(1, 'rgba(255, 50, 0, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(gx - 5, gy);
-      ctx.lineTo(gx + 5, gy);
-      ctx.lineTo(gx, gy + 26);
+      ctx.moveTo(gx - 4.5, gy);
+      ctx.lineTo(gx + 4.5, gy);
+      ctx.lineTo(gx, gy + 24);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
 
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetX = 7;
+    ctx.shadowOffsetY = 9;
     ctx.drawImage(ship, ox, oy, dw, dh);
+    ctx.restore();
   }
 
   _renderHangarShip(profile) {
     const c = this.el.hangarShipCanvas;
     const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, c.width, c.height);
 
-    // Detailed Hangar Launch Bay floor with hazard stripes & riveted plates
+    // Photorealistic overhead Hangar Launch Turntable bay floor
     if (this.sprites.ui?.hangarBayCanvas) {
-      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(this.sprites.ui.hangarBayCanvas, 0, 0, c.width, c.height);
     }
 
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
     const ship = this.sprites.heroHiRes || this.sprites.player[0];
-    const scale = 104 / ship.height;
+    const scale = 122 / ship.height;
     const dw = Math.round(ship.width * scale);
     const dh = Math.round(ship.height * scale);
     const ox = Math.round((c.width - dw) / 2);
     const oy = Math.round((c.height - dh) / 2);
 
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.75)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetX = 6;
-    ctx.shadowOffsetY = 8;
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetX = 7;
+    ctx.shadowOffsetY = 9;
     ctx.drawImage(ship, ox, oy, dw, dh);
     ctx.restore();
 
@@ -336,21 +354,21 @@ export class GameUI {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = 'rgba(62,230,255,0.75)';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(c.width / 2, c.height / 2, 46, 54, 0, 0, Math.PI * 2);
+      ctx.ellipse(c.width / 2, c.height / 2, 54, 62, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
     if (profile.ownedPrimary.includes('plasma_cannon')) {
       ctx.fillStyle = '#3ee6ff';
-      ctx.fillRect(ox + Math.round(dw * 0.2), oy + Math.round(dh * 0.48), 5, 10);
-      ctx.fillRect(ox + Math.round(dw * 0.8) - 5, oy + Math.round(dh * 0.48), 5, 10);
+      ctx.fillRect(ox + Math.round(dw * 0.2), oy + Math.round(dh * 0.48), 5, 11);
+      ctx.fillRect(ox + Math.round(dw * 0.8) - 5, oy + Math.round(dh * 0.48), 5, 11);
     }
     if (profile.ownedPrimary.includes('micro_missiles')) {
       ctx.fillStyle = '#ff5c42';
-      ctx.fillRect(ox + Math.round(dw * 0.08), oy + Math.round(dh * 0.56), 5, 10);
-      ctx.fillRect(ox + Math.round(dw * 0.92) - 5, oy + Math.round(dh * 0.56), 5, 10);
+      ctx.fillRect(ox + Math.round(dw * 0.08), oy + Math.round(dh * 0.56), 5, 11);
+      ctx.fillRect(ox + Math.round(dw * 0.92) - 5, oy + Math.round(dh * 0.56), 5, 11);
     }
   }
 
@@ -514,12 +532,15 @@ export class GameUI {
       const iconWrap = document.createElement('div');
       iconWrap.className = 'shop-icon-wrap';
       const iconCanvas = document.createElement('canvas');
-      iconCanvas.width = 48;
-      iconCanvas.height = 48;
-      iconCanvas.className = 'pixel-icon shop-pixel-icon';
+      iconCanvas.width = 112;
+      iconCanvas.height = 112;
+      iconCanvas.className = 'shop-pixel-icon';
       const ictx = iconCanvas.getContext('2d');
-      ictx.imageSmoothingEnabled = false;
-      if (this.sprites.icons[item.id]) ictx.drawImage(this.sprites.icons[item.id], 0, 0);
+      ictx.imageSmoothingEnabled = true;
+      ictx.imageSmoothingQuality = 'high';
+      if (this.sprites.icons[item.id]) {
+        ictx.drawImage(this.sprites.icons[item.id], 0, 0, 112, 112);
+      }
       iconWrap.appendChild(iconCanvas);
 
       const info = document.createElement('div');
@@ -592,21 +613,28 @@ export class GameUI {
       pip.classList.toggle('active', idx < data.shields);
     });
 
-    this.el.hudCash.textContent = `$${data.cash.toLocaleString()}`;
+    // Iconic original Raptor 8-digit amber credit display ($00015000)
+    this.el.hudCash.textContent = `$${String(data.cash).padStart(8, '0')}`;
     this.el.hudWave.textContent = data.waveLabel;
 
-    // Mega Bomb button
+    // Mega Bomb button + HD nuclear trefoil badge
     this.el.hudBombCount.textContent = `${data.bombs} / 5`;
     this.el.btnMegaBomb.classList.toggle('empty', data.bombs <= 0);
+    this._renderHudBombIcon();
 
-    // Secondary weapon button
+    // Secondary weapon button + HD bolted weapon icon
     const secItem = data.activeSecondary ? ITEM_BY_ID[data.activeSecondary] : null;
     this.el.hudWeaponName.textContent = secItem ? secItem.shortName : 'NONE';
     const wctx = this.el.hudWeaponIcon.getContext('2d');
-    wctx.imageSmoothingEnabled = false;
-    wctx.clearRect(0, 0, 48, 48);
+    wctx.imageSmoothingEnabled = true;
+    wctx.imageSmoothingQuality = 'high';
+    wctx.clearRect(0, 0, 56, 56);
     if (secItem && this.sprites.icons[secItem.id]) {
-      wctx.drawImage(this.sprites.icons[secItem.id], 0, 0, 48, 48);
+      wctx.drawImage(this.sprites.icons[secItem.id], 0, 0, 56, 56);
+    } else if (this.sprites.icons.machine_gun) {
+      wctx.globalAlpha = 0.35;
+      wctx.drawImage(this.sprites.icons.machine_gun, 0, 0, 56, 56);
+      wctx.globalAlpha = 1;
     }
 
     // Boss Ion Scanner HUD

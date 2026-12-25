@@ -2,8 +2,11 @@
 // Loads assets/sprites_hd.png (29 hyperrealistic transparent VFX models) seamlessly over instant fallbacks
 
 import { HD_ATLAS_RECTS } from './atlas_data.js';
+import { UI_ICON_RECTS } from './ui_atlas_data.js';
 
 const HD_ATLAS_URL = new URL('../assets/sprites_hd.png?v=6', import.meta.url).href;
+const UI_ICONS_URL = new URL('../assets/ui_icons_hd.jpg?v=7', import.meta.url).href;
+const UI_BAY_URL = new URL('../assets/ui_hangar_bay.jpg?v=7', import.meta.url).href;
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -1360,6 +1363,42 @@ export function createSpriteBank(enemyIds, itemIds, onHdLoaded) {
   atlasImg.decoding = 'async';
   atlasImg.src = HD_ATLAS_URL;
   if (atlasImg.complete && atlasImg.naturalWidth > 0) unpackAtlas();
+
+  // Load 18 hyperrealistic bolted weapon/tech icons (assets/ui_icons_hd.jpg)
+  const iconsImg = new Image();
+  let iconsUnpacked = false;
+  const unpackIcons = () => {
+    if (!iconsImg.naturalWidth || iconsUnpacked) return;
+    iconsUnpacked = true;
+    for (const [id, r] of Object.entries(UI_ICON_RECTS)) {
+      const c = makeCanvas(r.w, r.h);
+      const ctx = c.getContext('2d');
+      ctx.drawImage(iconsImg, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+      bank.icons[id] = c;
+    }
+    onHdLoaded?.();
+  };
+  iconsImg.onload = unpackIcons;
+  iconsImg.decoding = 'async';
+  iconsImg.src = UI_ICONS_URL;
+  if (iconsImg.complete && iconsImg.naturalWidth > 0) unpackIcons();
+
+  // Load photorealistic overhead Hangar Launch Turntable deck (assets/ui_hangar_bay.jpg)
+  const bayImg = new Image();
+  let bayLoaded = false;
+  const unpackBay = () => {
+    if (!bayImg.naturalWidth || bayLoaded) return;
+    bayLoaded = true;
+    const c = makeCanvas(bayImg.naturalWidth, bayImg.naturalHeight);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(bayImg, 0, 0);
+    bank.ui.hangarBayCanvas = c;
+    onHdLoaded?.();
+  };
+  bayImg.onload = unpackBay;
+  bayImg.decoding = 'async';
+  bayImg.src = UI_BAY_URL;
+  if (bayImg.complete && bayImg.naturalWidth > 0) unpackBay();
 
   return bank;
 }
